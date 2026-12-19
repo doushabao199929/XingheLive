@@ -18,6 +18,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.xinghe.livetv.ui.theme.XingheThemes
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -44,8 +45,32 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        // 主题变化 → 浅色主题（樱花粉）使用深色系统栏图标，深色主题使用浅色图标
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                vm.state
+                    .map { it.themeId }
+                    .distinctUntilChanged()
+                    .collect { themeId -> applySystemBarStyle(XingheThemes.byId(themeId).isLight) }
+            }
+        }
+
         setContent {
             LiveApp(vm)
+        }
+    }
+
+    private fun applySystemBarStyle(lightTheme: Boolean) {
+        if (lightTheme) {
+            enableEdgeToEdge(
+                statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+                navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            )
+        } else {
+            enableEdgeToEdge(
+                statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+                navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            )
         }
     }
 

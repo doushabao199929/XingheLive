@@ -17,6 +17,9 @@ import androidx.compose.ui.unit.sp
 
 // ───────────── 可切换主题调色板 ─────────────
 
+/** 主题专属的背景装饰图案类型。 */
+enum class ThemePattern { NONE, SAKURA }
+
 /**
  * 一套完整的主题配色。应用内所有品牌色（背景、卡片、文字、强调色、渐变）都从这里读取，
  * 切换主题时通过 [LocalXinghePalette] 一次性刷新整个界面。
@@ -46,6 +49,10 @@ data class XinghePalette(
     val liveRed: Color,
     val gold: Color,
     val onAccent: Color,
+    /** 是否为浅色主题（用于决定系统状态栏 / 导航栏图标用深色还是浅色）。 */
+    val isLight: Boolean = false,
+    /** 背景装饰图案；目前只有樱花粉主题启用猫爪与草莓图案。 */
+    val pattern: ThemePattern = ThemePattern.NONE,
 )
 
 /** 星河蓝：应用最初的墨蓝 + 蓝青渐变配色。 */
@@ -70,26 +77,32 @@ val SkyPalette = XinghePalette(
     onAccent = Color(0xFF03131C),
 )
 
-/** 樱花粉：甜酷莓粉，奶油感浅粉渐变。 */
+/**
+ * 樱花粉：淡粉奶油浅色主题。
+ * 页面底色是柔和的樱花淡粉，文字用深梅色保证可读性；强调色为草莓玫瑰渐变，
+ * 背景会由 [ThemePatternLayer] 铺上猫爪与草莓小图案（见 ThemePattern.kt）。
+ */
 val SakuraPalette = XinghePalette(
     id = "sakura",
     displayName = "樱花粉",
-    tagline = "甜酷莓粉 · 奶油樱花",
-    ink = Color(0xFF190D16),
-    inkDeep = Color(0xFF10070E),
-    inkTop = Color(0xFF2A1322),
-    surface1 = Color(0xFF241320),
-    surface2 = Color(0xFF301A2C),
-    surface3 = Color(0xFF40223A),
-    stroke = Color(0xFF4F2C46),
-    textPrimary = Color(0xFFFFF4FA),
-    textSecondary = Color(0xFFE3B9CF),
-    textTertiary = Color(0xFFA67F94),
-    accentBlue = Color(0xFFFF6FA8),
-    accentCyan = Color(0xFFFFB3D1),
-    liveRed = Color(0xFFFF5C7A),
-    gold = Color(0xFFFFD27D),
-    onAccent = Color(0xFF3B0F24),
+    tagline = "淡粉奶油 · 猫爪草莓",
+    ink = Color(0xFFFFF4F8),
+    inkDeep = Color(0xFFFFE9F1),
+    inkTop = Color(0xFFFFE1ED),
+    surface1 = Color(0xFFFFFBFD),
+    surface2 = Color(0xFFFFF0F6),
+    surface3 = Color(0xFFFFE0EC),
+    stroke = Color(0xFFF6C2D6),
+    textPrimary = Color(0xFF42202F),
+    textSecondary = Color(0xFF7E4A60),
+    textTertiary = Color(0xFF8F5F77),
+    accentBlue = Color(0xFFE4498A),
+    accentCyan = Color(0xFFC42A63),
+    liveRed = Color(0xFFD93B44),
+    gold = Color(0xFFC98A1E),
+    onAccent = Color(0xFFFFFFFF),
+    isLight = true,
+    pattern = ThemePattern.SAKURA,
 )
 
 /** 薄荷糖：清凉薄荷绿。 */

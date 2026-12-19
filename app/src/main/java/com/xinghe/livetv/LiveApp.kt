@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -37,6 +38,8 @@ import com.xinghe.livetv.ui.PortraitHome
 import com.xinghe.livetv.ui.ThemePickerDialog
 import com.xinghe.livetv.ui.TranslateDialog
 import com.xinghe.livetv.ui.theme.Ink
+import com.xinghe.livetv.ui.theme.InkTop
+import com.xinghe.livetv.ui.theme.ThemePatternLayer
 import com.xinghe.livetv.ui.theme.XingheTheme
 import kotlinx.coroutines.launch
 
@@ -106,8 +109,12 @@ fun LiveApp(vm: LiveViewModel) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Ink),
+                .background(Brush.verticalGradient(listOf(InkTop, Ink, Ink))),
         ) {
+            // 主题背景装饰（樱花粉主题的猫爪 / 草莓图案）。它在所有内容之下，
+            // 会从页面留白和 15% 不透明度的右侧频道面板中透出来。
+            ThemePatternLayer(modifier = Modifier.matchParentSize())
+
             // 一次性投屏提示（开始投屏 / 停止投屏 / 投屏失败回退本地播放）
             LaunchedEffect(state.cast.notice) {
                 val notice = state.cast.notice ?: return@LaunchedEffect

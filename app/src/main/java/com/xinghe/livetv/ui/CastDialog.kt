@@ -279,7 +279,7 @@ private fun CastDeviceRow(
             modifier = Modifier
                 .size(36.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(Color.White.copy(alpha = 0.08f)),
+                .background(TextPrimary.copy(alpha = 0.08f)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

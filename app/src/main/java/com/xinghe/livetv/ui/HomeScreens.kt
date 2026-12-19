@@ -58,13 +58,16 @@ import com.xinghe.livetv.ui.theme.Gold
 import com.xinghe.livetv.ui.theme.Ink
 import com.xinghe.livetv.ui.theme.InkTop
 import com.xinghe.livetv.ui.theme.LiveRed
+import com.xinghe.livetv.ui.theme.LocalXinghePalette
 import com.xinghe.livetv.ui.theme.OnAccent
+import com.xinghe.livetv.ui.theme.Stroke
 import com.xinghe.livetv.ui.theme.Surface1
 import com.xinghe.livetv.ui.theme.Surface2
 import com.xinghe.livetv.ui.theme.Surface3
 import com.xinghe.livetv.ui.theme.TextPrimary
 import com.xinghe.livetv.ui.theme.TextSecondary
 import com.xinghe.livetv.ui.theme.TextTertiary
+import com.xinghe.livetv.ui.theme.xinghePanelBackdrop
 import java.net.URI
 
 const val CATEGORY_ALL = "全部"
@@ -144,7 +147,7 @@ fun NowPlayingStrip(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         color = Surface1,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.05f)),
+        border = BorderStroke(1.dp, Stroke.copy(alpha = 0.55f)),
     ) {
         Row(
             modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
@@ -226,6 +229,7 @@ fun CategoryRow(
     categories: List<String>,
     selected: String,
     onSelect: (String) -> Unit,
+    translucent: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     LazyRow(
@@ -238,6 +242,7 @@ fun CategoryRow(
                 label = category,
                 selected = category == selected,
                 onClick = { onSelect(category) },
+                translucent = translucent,
             )
         }
     }
@@ -253,19 +258,28 @@ fun ChannelRow(
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
     onDelete: (() -> Unit)?,
+    /** 横屏右侧频道面板：背景使用 15% 不透明度，让主题图案透出，文字与图标保持原样。 */
+    translucent: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(16.dp)
+    val bgAlpha = if (translucent) 0.15f else 1f
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .clickable(onClick = onClick),
         shape = shape,
-        color = if (isCurrent) Surface2 else Surface1,
+        color = (if (isCurrent) Surface2 else Surface1).copy(alpha = bgAlpha),
         border = BorderStroke(
             width = 1.dp,
-            color = if (isCurrent) AccentCyan.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.05f),
+            color = if (isCurrent) {
+                AccentCyan.copy(alpha = 0.70f)
+            } else if (translucent) {
+                Stroke.copy(alpha = 0.75f)
+            } else {
+                Stroke.copy(alpha = 0.55f)
+            },
         ),
     ) {
         Row(
@@ -380,7 +394,6 @@ fun PortraitHome(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(InkTop, Ink, Ink)))
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         HeaderBar(
@@ -497,11 +510,11 @@ fun LandscapeHome(
 ) {
     var searchActive by rememberSaveable { mutableStateOf(false) }
     val panelWidth = (LocalConfiguration.current.screenWidthDp * 0.4f).coerceIn(300f, 380f).dp
+    val palette = LocalXinghePalette.current
 
     Row(
         modifier = Modifier
             .fillMaxSize()
-            .background(Ink)
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         Box(
@@ -525,7 +538,9 @@ fun LandscapeHome(
             modifier = Modifier
                 .width(panelWidth)
                 .fillMaxHeight()
-                .background(Surface1.copy(alpha = 0.72f))
+                // 右侧频道选择：整体背景透明度 15%（0.15 alpha），透出淡粉主题与猫爪 / 草莓图案。
+                // 面板内部自带主题底板（渐变 + 图案），避免播放器的独立合成层从半透明面板后透出。
+                .xinghePanelBackdrop(palette = palette, veilAlpha = 0.15f)
                 .padding(top = 4.dp),
         ) {
             HeaderBar(
@@ -546,6 +561,7 @@ fun LandscapeHome(
                         searchActive = false
                         onQueryChange("")
                     },
+                    translucent = true,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                 )
             }
@@ -554,6 +570,7 @@ fun LandscapeHome(
                 categories = categories,
                 selected = selectedCategory,
                 onSelect = onSelectCategory,
+                translucent = true,
             )
             Spacer(Modifier.height(2.dp))
             if (channels.isEmpty()) {
@@ -579,6 +596,7 @@ fun LandscapeHome(
                             onClick = { vm.playChannel(ch) },
                             onToggleFavorite = { vm.toggleFavorite(ch.id) },
                             onDelete = if (ch.builtIn) null else ({ onDeleteRequest(ch) }),
+                            translucent = true,
                         )
                     }
                 }

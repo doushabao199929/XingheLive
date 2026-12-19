@@ -303,13 +303,15 @@ fun CategoryPill(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
+    translucent: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(50)
+    val bgAlpha = if (translucent) 0.15f else 1f
     Box(
         modifier = modifier
             .clip(shape)
-            .background(if (selected) AccentGradient else SolidColor(Surface2))
+            .background(if (selected) AccentGradient else SolidColor(Surface2.copy(alpha = bgAlpha)))
             .clickable(onClick = onClick)
             .padding(horizontal = 15.dp, vertical = 8.dp),
     ) {
@@ -329,6 +331,7 @@ fun SearchRow(
     query: String,
     onQueryChange: (String) -> Unit,
     onClose: () -> Unit,
+    translucent: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -340,7 +343,7 @@ fun SearchRow(
             .fillMaxWidth()
             .height(44.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(Surface1)
+            .background(Surface1.copy(alpha = if (translucent) 0.15f else 1f))
             .border(1.dp, Stroke, RoundedCornerShape(14.dp))
             .padding(start = 12.dp, end = 3.dp),
         verticalAlignment = Alignment.CenterVertically,

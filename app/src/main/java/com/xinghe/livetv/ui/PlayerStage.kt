@@ -85,6 +85,10 @@ fun PlayerStage(
     val cast = state.cast
     val casting = cast.casting && cast.activeDevice != null
     val shownPlaying = if (casting) cast.castPlaying else state.playing
+    // 画面比例：「适应 / 铺满 / 拉伸」只在真正的全屏播放时生效。
+    // 未全屏（横屏侧栏 / 竖屏内嵌）与画中画始终按「适应」等比完整显示；
+    // 否则横屏左侧播放区域不是 16:9 时，之前保存的「铺满(ZOOM)」会裁掉画面边缘。
+    val effectiveAspectMode = if (isFullscreen && !state.pipMode) state.aspectMode else AspectMode.FIT
     var controlsVisible by remember { mutableStateOf(true) }
     var interactionTick by remember { mutableIntStateOf(0) }
 
@@ -120,7 +124,7 @@ fun PlayerStage(
             },
             update = { view ->
                 view.player = vm.player
-                view.resizeMode = when (state.aspectMode) {
+                view.resizeMode = when (effectiveAspectMode) {
                     AspectMode.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
                     AspectMode.ZOOM -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                     AspectMode.STRETCH -> AspectRatioFrameLayout.RESIZE_MODE_FILL
@@ -350,32 +354,35 @@ private fun ControlsOverlay(
                 tint = if (state.translate.enabled) AccentCyan else Color.White,
             )
             Spacer(Modifier.width(4.dp))
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(Color.White.copy(alpha = 0.14f))
-                    .clickable {
-                        onInteract()
-                        vm.cycleAspect()
-                    }
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_aspect),
-                    contentDescription = "切换画面比例",
-                    modifier = Modifier.size(16.dp),
-                    tint = Color.White,
-                )
+            // 画面比例选择只对全屏播放有意义；未全屏时画面固定为「适应」完整显示，这里不显示切换按钮。
+            if (isFullscreen) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(alpha = 0.14f))
+                        .clickable {
+                            onInteract()
+                            vm.cycleAspect()
+                        }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_aspect),
+                        contentDescription = "切换画面比例",
+                        modifier = Modifier.size(16.dp),
+                        tint = Color.White,
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = state.aspectMode.label,
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
                 Spacer(Modifier.width(4.dp))
-                Text(
-                    text = state.aspectMode.label,
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                )
             }
-            Spacer(Modifier.width(4.dp))
             if (pipSupported) {
                 IconBtn(
                     icon = R.drawable.ic_pip,
