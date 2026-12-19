@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 两根天线的圆头小灯 -->
+    <path android:pathData="M36.2,32.6 m-2.9,0 a2.9,2.9 0 1,0 5.8,0 a2.9,2.9 0 1,0 -5.8,0" android:fillColor="#FFFFE27A" />
+    <path android:pathData="M71.8,32.6 m-2.9,0 a2.9,2.9 0 1,0 5.8,0 a2.9,2.9 0 1,0 -5.8,0" android:fillColor="#FFFFE27A" />
+
+    <!-- 天线 -->
+    <path
+        android:pathData="M43.5,42 C43.5,36.5 40.8,34.2 36.2,32.6"
+        android:strokeColor="#FFFFF4FA"
+        android:strokeWidth="3.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M64.5,42 C64.5,36.5 67.2,34.2 71.8,32.6"
+        android:strokeColor="#FFFFF4FA"
+        android:strokeWidth="3.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000" />
+
+    <!-- 圆滚滚的小脚 -->
+    <path android:pathData="M42,74 m-4.8,0 a4.8,2.8 0 1,0 9.6,0 a4.8,2.8 0 1,0 -9.6,0" android:fillColor="#FFFFD3E8" />
+    <path android:pathData="M66,74 m-4.8,0 a4.8,2.8 0 1,0 9.6,0 a4.8,2.8 0 1,0 -9.6,0" android:fillColor="#FFFFD3E8" />
+
+    <!-- 奶油色圆角机身 -->
+    <path android:pathData="M40,41 H68 A11,11 0 0 1 79,52 V64 A11,11 0 0 1 68,75 H40 A11,11 0 0 1 29,64 V52 A11,11 0 0 1 40,41 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="29"
+                android:startY="41"
+                android:endX="79"
+                android:endY="75"
+                android:type="linear">
+                <item android:color="#FFFFFFFF" android:offset="0" />
+                <item android:color="#FFFFE6F2" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- 机身柔粉描边 + 顶部高光 -->
+    <path
+        android:pathData="M40,41 H68 A11,11 0 0 1 79,52 V64 A11,11 0 0 1 68,75 H40 A11,11 0 0 1 29,64 V52 A11,11 0 0 1 40,41 Z"
+        android:strokeColor="#40FF6FA8"
+        android:strokeWidth="1.2"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M43,44.6 H64"
+        android:strokeColor="#B3FFFFFF"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+
+    <!-- 粉紫渐变屏幕 -->
+    <path android:pathData="M41.5,46 H66.5 A7,7 0 0 1 73.5,53 V62.5 A7,7 0 0 1 66.5,69.5 H41.5 A7,7 0 0 1 34.5,62.5 V53 A7,7 0 0 1 41.5,46 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="34.5"
+                android:startY="46"
+                android:endX="73.5"
+                android:endY="69.5"
+                android:type="linear">
+                <item android:color="#FFFF5C9A" android:offset="0" />
+                <item android:color="#FF8E5BF0" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 屏幕上的圆角播放按钮：白色大三角 -->
+    <path
+        android:pathData="M51,51.6 C49.1,50.5 47,51.9 47,54.1 V62.1 C47,64.3 49.1,65.7 51,64.6 L63.2,58.9 C65.3,57.9 65.3,55.7 63.2,54.7 Z"
+        android:fillColor="#33000000" />
+    <path android:pathData="M51,50.6 C49.1,49.5 47,50.9 47,53.1 V61.1 C47,63.3 49.1,64.7 51,63.6 L63.2,57.9 C65.3,56.9 65.3,54.7 63.2,53.7 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="47"
+                android:startY="50"
+                android:endX="63"
+                android:endY="64"
+                android:type="linear">
+                <item android:color="#FFFFFFFF" android:offset="0" />
+                <item android:color="#FFFFE6F3" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 腮红 -->
+    <path android:pathData="M36.6,72 m-2.4,0 a2.4,1.4 0 1,0 4.8,0 a2.4,1.4 0 1,0 -4.8,0" android:fillColor="#47FF4F8B" />
+    <path android:pathData="M71.4,72 m-2.4,0 a2.4,1.4 0 1,0 4.8,0 a2.4,1.4 0 1,0 -4.8,0" android:fillColor="#47FF4F8B" />
+
+    <!-- 周围的小星星与小光点 -->
+    <path android:pathData="M80.7,32.4 Q81.2,35.5 84.3,36 Q81.2,36.5 80.7,39.6 Q80.2,36.5 77.1,36 Q80.2,35.5 80.7,32.4 Z" android:fillColor="#FFFFF0A0" />
+    <path android:pathData="M28,67 Q28.45,69.75 31.2,70.2 Q28.45,70.65 28,73.4 Q27.55,70.65 24.8,70.2 Q27.55,69.75 28,67 Z" android:fillColor="#FFFFF0A0" />
+    <path android:pathData="M23.5,46 m-1.3,0 a1.3,1.3 0 1,0 2.6,0 a1.3,1.3 0 1,0 -2.6,0" android:fillColor="#99FFFFFF" />
+    <path android:pathData="M85,52 m-1.2,0 a1.2,1.2 0 1,0 2.4,0 a1.2,1.2 0 1,0 -2.4,0" android:fillColor="#99FFFFFF" />
+</vector>

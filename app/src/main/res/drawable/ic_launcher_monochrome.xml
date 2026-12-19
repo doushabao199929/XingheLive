@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 单色版（Android 13+ 主题图标）：小电视轮廓 + 天线 + 实心播放三角，全部为白色 alpha 形状。
+         系统会用桌面主题色重新着色。 -->
+    <path
+        android:pathData="M43.5,42 C43.5,36.5 40.8,34.2 36.6,32.8"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.4"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M64.5,42 C64.5,36.5 67.2,34.2 71.4,32.8"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.4"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <path android:pathData="M36.6,32.8 m-2.6,0 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0" android:fillColor="#FFFFFFFF" />
+    <path android:pathData="M71.4,32.8 m-2.6,0 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0" android:fillColor="#FFFFFFFF" />
+
+    <!-- 机身轮廓 -->
+    <path
+        android:pathData="M40,41 H68 A11,11 0 0 1 79,52 V64 A11,11 0 0 1 68,75 H40 A11,11 0 0 1 29,64 V52 A11,11 0 0 1 40,41 Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.2"
+        android:fillColor="#00000000" />
+
+    <!-- 屏幕里的播放三角 -->
+    <path
+        android:pathData="M51,50.6 C49.1,49.5 47,50.9 47,53.1 V61.1 C47,63.3 49.1,64.7 51,63.6 L63.2,57.9 C65.3,56.9 65.3,54.7 63.2,53.7 Z"
+        android:fillColor="#FFFFFFFF" />
+</vector>

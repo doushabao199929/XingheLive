@@ -1,0 +1,21 @@
+# Gradle / Android 构建产物
+.gradle/
+.kotlin/
+build/
+**/build/
+local.properties
+*.apk
+*.aab
+
+# 签名密钥：一律不提交
+keystore/
+*.jks
+*.keystore
+*.p12
+*.pfx
+
+# IDE / 系统文件
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
