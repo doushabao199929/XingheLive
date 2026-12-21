@@ -5,7 +5,7 @@
 - 包名：`com.xinghe.livetv`
 - 版本：1.3.1（versionCode 8）
 - minSdk 26 / targetSdk 36（Android 16），已按最新 Android 系统编译
-- 安装包：`XingheLive-v1.3.1.apk`（发布密钥签名，与之前版本同签名可覆盖安装）
+- 安装包：`XingheLive-v1.3.1.apk`（发布密钥签名，与之前版本同签名可覆盖安装）；已随 GitHub 仓库发布在 `releases/XingheLive-v1.3.1.apk`，可直接下载
 
 ## v1.3.1 更新内容
 
@@ -17,7 +17,7 @@
    - 本地视频（媒体库扫描到的与手动添加的）每行左侧显示 16:9 圆角缩略图封面，右下角叠加时长角标；行内的时长、大小、来源文字保留；
    - 缩略图在 IO 线程异步解码：Android 10+ 优先用系统 `ContentResolver.loadThumbnail`（已处理视频旋转方向），失败或 Android 8.x 退回 `MediaMetadataRetriever` 取帧；生成中或无法生成时显示蓝紫渐变 + 电影图标占位，不影响点击播放；
    - 缩略图以 16MB LRU 内存缓存复用，列表滚动不重复解码；解码失败的视频本次会话不再重复尝试。
-3. 版本号升级为 1.3.1（versionCode 8）。
+3. 版本号升级为 1.3.1（versionCode 8），安装包 `releases/XingheLive-v1.3.1.apk` 随仓库发布（13,352,390 字节，SHA-256 `f675c811b6f4eba548fca599ac2b992f546fe63ddbc5fa15893b56c7da8a4bbc`）。
 
 ## v1.3.0 更新内容
 
@@ -145,7 +145,7 @@
 
 ## 安装
 
-1. 将 `XingheLive-v1.3.1.apk` 传到安卓手机 / 电视 / 平板（或直接用数据线 `adb install XingheLive-v1.3.1.apk`）。
+1. 从 GitHub 仓库的 [`releases/XingheLive-v1.3.1.apk`](releases/XingheLive-v1.3.1.apk) 下载安装包（或使用本地同名文件），传到安卓手机 / 电视 / 平板（或直接用数据线 `adb install XingheLive-v1.3.1.apk`）。
 2. 在设备上点击 APK 安装；如系统提示「未知来源应用」，请允许对应文件管理器或浏览器安装未知应用。
 3. 打开「星河直播」即可观看内置频道，或点右上角「添加源」导入自己的直播源。
 4. 首次开启实时翻译时请允许麦克风权限。
@@ -159,6 +159,7 @@ XingheLive/
 ├── settings.gradle.kts / build.gradle.kts / gradle.properties
 ├── gradlew / gradlew.bat / gradle/wrapper/        # Gradle 8.14.3 Wrapper
 ├── keystore/xinghe-release.jks                    # 发布签名（口令见 app/build.gradle.kts）
+├── releases/XingheLive-v1.3.1.apk                 # 正式发布安装包（随仓库提供，供直接下载）
 └── app/
     ├── build.gradle.kts                           # compileSdk 36 / targetSdk 36 / minSdk 26，versionCode 8 / versionName 1.3.1
     └── src/

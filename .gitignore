@@ -6,6 +6,8 @@ build/
 local.properties
 *.apk
 *.aab
+# 例外：releases/ 下是正式发布的安装包，随仓库提交供直接下载（其余 APK 仍然忽略）
+!releases/*.apk
 
 # 签名密钥：一律不提交
 keystore/
