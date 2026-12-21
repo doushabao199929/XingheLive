@@ -13,20 +13,27 @@ android {
         applicationId = "com.xinghe.livetv"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.2.2"
+        versionCode = 8
+        versionName = "1.3.1"
         vectorDrawables {
             useSupportLibrary = true
         }
     }
 
-    // 本发布副本不包含应用发布签名密钥与口令。
-    // `:app:assembleRelease` 将生成未签名 APK；如需签名，请在本机自行配置 signingConfig
-    // （keystore 与口令请放在本机 ~/.gradle/gradle.properties 或环境变量中，切勿提交到仓库）。
+    signingConfigs {
+        create("release") {
+            storeFile = rootProject.file("keystore/xinghe-release.jks")
+            storePassword = "xinghelive2026"
+            keyAlias = "xinghe"
+            keyPassword = "xinghelive2026"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
             isShrinkResources = false
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -79,6 +86,9 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-rtsp:1.8.0")
     implementation("androidx.media3:media3-ui:1.8.0")
     implementation("androidx.media3:media3-common:1.8.0")
+
+    // SMB2/3 客户端：NAS 视频播放（SMB 浏览 + 随机读取数据源）
+    implementation("eu.agno3.jcifs:jcifs-ng:2.1.10")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 

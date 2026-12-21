@@ -1,7 +1,11 @@
 package com.xinghe.livetv
 
+import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -27,11 +31,15 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.xinghe.livetv.data.vod.HomeTab
+import com.xinghe.livetv.data.vod.NasServer
+import com.xinghe.livetv.ui.AddNasSheet
 import com.xinghe.livetv.ui.AddSourceSheet
 import com.xinghe.livetv.ui.CastDialog
 import com.xinghe.livetv.ui.CATEGORY_ALL
 import com.xinghe.livetv.ui.CATEGORY_FAV
 import com.xinghe.livetv.ui.DeleteChannelDialog
+import com.xinghe.livetv.ui.DeleteNasServerDialog
 import com.xinghe.livetv.ui.LandscapeHome
 import com.xinghe.livetv.ui.PlayerStage
 import com.xinghe.livetv.ui.PortraitHome
@@ -69,6 +77,28 @@ fun LiveApp(vm: LiveViewModel) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
+    // ── 本地视频与 NAS 影视：文件选择、媒体库权限、添加 NAS 弹层 ──
+    var showAddNasSheet by rememberSaveable { mutableStateOf(false) }
+    var pendingDeleteNasId by rememberSaveable { mutableStateOf<String?>(null) }
+    // 系统文件选择器（可多选视频）：返回的 Uri 由 ViewModel 申请持久读权限并读取时长等信息
+    val pickLocalVideos = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        vm.addLocalDocuments(uris)
+    }
+    val onPickLocalFiles: () -> Unit = { pickLocalVideos.launch(arrayOf("video/*")) }
+    val mediaPermission = remember {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_VIDEO
+        else Manifest.permission.READ_EXTERNAL_STORAGE
+    }
+    val mediaPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        vm.onMediaPermissionResult(granted)
+    }
+    val onRequestMediaPermission: () -> Unit = {
+        if (vm.state.value.local.hasPermission) vm.refreshLocalMedia() else mediaPermissionLauncher.launch(mediaPermission)
+    }
+    val onSelectTab: (HomeTab) -> Unit = { vm.setTab(it) }
+    val onOpenAddNas: () -> Unit = { showAddNasSheet = true }
+    val onDeleteNasServer: (NasServer) -> Unit = { pendingDeleteNasId = it.id }
+
     val categories = remember(state.channels) {
         listOf(CATEGORY_ALL, CATEGORY_FAV) +
             state.channels.map { it.group }.filter { it.isNotBlank() }.distinct()
@@ -101,8 +131,19 @@ fun LiveApp(vm: LiveViewModel) {
         }
     }
 
+    LaunchedEffect(pendingDeleteNasId, state.nas.servers) {
+        val id = pendingDeleteNasId
+        if (id != null && state.nas.servers.none { it.id == id }) {
+            pendingDeleteNasId = null
+        }
+    }
+
     BackHandler(enabled = state.fullscreen) {
         vm.setFullscreen(false)
+    }
+    // NAS 目录浏览：返回键先回上一级目录，在起始目录时回到服务器列表
+    BackHandler(enabled = !state.fullscreen && state.tab == HomeTab.NAS && state.nas.browsing) {
+        vm.nasGoBack()
     }
 
     XingheTheme(themeId = state.themeId) {
@@ -121,6 +162,25 @@ fun LiveApp(vm: LiveViewModel) {
                 // 先显示完再消费：清空 notice 会让本 effect 重启并取消正在显示的 Snackbar
                 snackbarHostState.showSnackbar(notice)
                 vm.consumeCastNotice()
+            }
+
+            // 一次性提示：点播续播（「已从 12:34 继续播放」）
+            LaunchedEffect(state.vod.notice) {
+                val notice = state.vod.notice ?: return@LaunchedEffect
+                snackbarHostState.showSnackbar(notice)
+                vm.consumeVodNotice()
+            }
+            // 一次性提示：本地视频（已添加 N 个视频 / 未授权说明 / 已移除）
+            LaunchedEffect(state.local.notice) {
+                val notice = state.local.notice ?: return@LaunchedEffect
+                snackbarHostState.showSnackbar(notice)
+                vm.consumeLocalNotice()
+            }
+            // 一次性提示：NAS（已添加 / 已删除）
+            LaunchedEffect(state.nas.notice) {
+                val notice = state.nas.notice ?: return@LaunchedEffect
+                snackbarHostState.showSnackbar(notice)
+                vm.consumeNasNotice()
             }
 
             when {
@@ -149,6 +209,11 @@ fun LiveApp(vm: LiveViewModel) {
                     onOpenTranslate = openTranslate,
                     onOpenTheme = openTheme,
                     onOpenCast = openCast,
+                    onSelectTab = onSelectTab,
+                    onPickLocalFiles = onPickLocalFiles,
+                    onRequestMediaPermission = onRequestMediaPermission,
+                    onOpenAddNas = onOpenAddNas,
+                    onDeleteNasServer = onDeleteNasServer,
                 )
 
                 else -> PortraitHome(
@@ -166,6 +231,11 @@ fun LiveApp(vm: LiveViewModel) {
                     onOpenTranslate = openTranslate,
                     onOpenTheme = openTheme,
                     onOpenCast = openCast,
+                    onSelectTab = onSelectTab,
+                    onPickLocalFiles = onPickLocalFiles,
+                    onRequestMediaPermission = onRequestMediaPermission,
+                    onOpenAddNas = onOpenAddNas,
+                    onDeleteNasServer = onDeleteNasServer,
                 )
             }
 
@@ -209,6 +279,22 @@ fun LiveApp(vm: LiveViewModel) {
                     onNotify = { message ->
                         scope.launch { snackbarHostState.showSnackbar(message) }
                     },
+                )
+            }
+
+            if (showAddNasSheet) {
+                AddNasSheet(vm = vm, onDismiss = { showAddNasSheet = false })
+            }
+
+            val nasVictim = pendingDeleteNasId?.let { id -> state.nas.servers.firstOrNull { it.id == id } }
+            if (nasVictim != null) {
+                DeleteNasServerDialog(
+                    server = nasVictim,
+                    onConfirm = {
+                        vm.removeNasServer(nasVictim.id)
+                        pendingDeleteNasId = null
+                    },
+                    onDismiss = { pendingDeleteNasId = null },
                 )
             }
 

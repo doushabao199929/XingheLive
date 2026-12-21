@@ -115,6 +115,17 @@ fun LogoMark(size: Dp = 34.dp) {
 /** 顶部「添加源」渐变胶囊按钮。 */
 @Composable
 fun AddSourcePill(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    GradientPill(text = "添加源", icon = R.drawable.ic_add, onClick = onClick, modifier = modifier)
+}
+
+/** 主题渐变胶囊按钮（图标 + 文字），用于标题栏的主操作。 */
+@Composable
+fun GradientPill(
+    text: String,
+    @DrawableRes icon: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(50))
@@ -124,13 +135,13 @@ fun AddSourcePill(onClick: () -> Unit, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            painter = painterResource(R.drawable.ic_add),
+            painter = painterResource(icon),
             contentDescription = null,
             modifier = Modifier.size(15.dp),
             tint = OnAccent,
         )
         Spacer(Modifier.width(3.dp))
-        Text("添加源", color = OnAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text(text, color = OnAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 

@@ -27,6 +27,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,8 +58,12 @@ import androidx.media3.ui.PlayerView
 import com.xinghe.livetv.LiveUiState
 import com.xinghe.livetv.LiveViewModel
 import com.xinghe.livetv.R
+import com.xinghe.livetv.VodState
 import com.xinghe.livetv.data.AspectMode
 import com.xinghe.livetv.data.Channel
+import com.xinghe.livetv.data.vod.VodItem
+import com.xinghe.livetv.data.vod.VodRules
+import com.xinghe.livetv.data.vod.VodSource
 import com.xinghe.livetv.translate.TranslateState
 import com.xinghe.livetv.ui.theme.AccentCyan
 import com.xinghe.livetv.ui.theme.Gold
@@ -81,10 +87,15 @@ fun PlayerStage(
     onOpenCast: () -> Unit,
 ) {
     val channel = state.currentChannel
+    val vod = state.vod
+    val vodActive = vod.active
     val pip = state.pipMode
     val cast = state.cast
-    val casting = cast.casting && cast.activeDevice != null
-    val shownPlaying = if (casting) cast.castPlaying else state.playing
+    val casting = !vodActive && cast.casting && cast.activeDevice != null
+    // 当前生效的播放状态：点播时取 VodState，直播时取 LiveUiState（投屏时以电视端为准）
+    val shownPlaying = if (vodActive) vod.playing else if (casting) cast.castPlaying else state.playing
+    val bufferingNow = if (vodActive) vod.buffering else state.buffering
+    val hasError = if (vodActive) vod.error != null else state.error != null
     // 画面比例：「适应 / 铺满 / 拉伸」只在真正的全屏播放时生效。
     // 未全屏（横屏侧栏 / 竖屏内嵌）与画中画始终按「适应」等比完整显示；
     // 否则横屏左侧播放区域不是 16:9 时，之前保存的「铺满(ZOOM)」会裁掉画面边缘。
@@ -92,8 +103,9 @@ fun PlayerStage(
     var controlsVisible by remember { mutableStateOf(true) }
     var interactionTick by remember { mutableIntStateOf(0) }
 
-    // 切换频道时重新显示控制条
-    LaunchedEffect(channel?.id) {
+    // 切换频道 / 切换点播视频时重新显示控制条
+    val contentKey = if (vodActive) "vod:" + (vod.current?.uri ?: "") else "live:" + (channel?.id ?: "")
+    LaunchedEffect(contentKey) {
         controlsVisible = true
         interactionTick++
     }
@@ -101,9 +113,9 @@ fun PlayerStage(
     // 播放中 4.2 秒无操作自动隐藏控制条（投屏时以电视端的播放状态为准）
     LaunchedEffect(
         controlsVisible, shownPlaying, casting, cast.connectingDeviceId,
-        state.buffering, state.error != null, channel?.id, interactionTick,
+        bufferingNow, hasError, contentKey, interactionTick, vodActive,
     ) {
-        if (controlsVisible && shownPlaying && !state.buffering && state.error == null &&
+        if (controlsVisible && shownPlaying && !bufferingNow && !hasError &&
             !(casting && cast.connectingDeviceId != null)
         ) {
             delay(4200)
@@ -147,69 +159,112 @@ fun PlayerStage(
             )
         }
 
-        if (channel == null && !pip) {
-            PlaceholderOverlay(Modifier.matchParentSize())
-        }
+        if (vodActive) {
+            // ───────────── 点播：本地视频 / NAS 影视 ─────────────
+            val item = vod.current
+            if (item != null) {
+                if (!pip && vod.error == null && vod.buffering) {
+                    BufferingIndicator(Modifier.align(Alignment.Center))
+                }
+                if (!pip && vod.error != null) {
+                    ErrorOverlay(
+                        message = vod.error,
+                        onRetry = {
+                            interactionTick++
+                            vm.vodRetry()
+                        },
+                        onNext = {
+                            interactionTick++
+                            vm.vodNext()
+                        },
+                        nextLabel = "下一集",
+                        showNext = vod.hasNext,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                }
+                if (!pip && controlsVisible && vod.error == null) {
+                    VodControlsOverlay(
+                        vm = vm,
+                        vod = vod,
+                        item = item,
+                        muted = state.muted,
+                        autoPlayNext = state.autoPlayNext,
+                        isFullscreen = isFullscreen,
+                        applyInsets = isFullscreen,
+                        onInteract = { interactionTick++ },
+                        onRequestPip = onRequestPip,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                }
+            } else if (!pip) {
+                PlaceholderOverlay(Modifier.matchParentSize())
+            }
+        } else {
+            // ───────────── 直播（原有逻辑保持不变）─────────────
+            if (channel == null && !pip) {
+                PlaceholderOverlay(Modifier.matchParentSize())
+            }
 
-        if (channel != null && state.error == null && state.buffering && !pip && !casting) {
-            BufferingIndicator(Modifier.align(Alignment.Center))
-        }
+            if (channel != null && state.error == null && state.buffering && !pip && !casting) {
+                BufferingIndicator(Modifier.align(Alignment.Center))
+            }
 
-        if (channel != null && state.error != null && !pip && !casting) {
-            ErrorOverlay(
-                message = state.error,
-                onRetry = {
-                    interactionTick++
-                    vm.retry()
-                },
-                onNext = {
-                    interactionTick++
-                    vm.playNext()
-                },
-                modifier = Modifier.matchParentSize(),
-            )
-        }
+            if (channel != null && state.error != null && !pip && !casting) {
+                ErrorOverlay(
+                    message = state.error,
+                    onRetry = {
+                        interactionTick++
+                        vm.retry()
+                    },
+                    onNext = {
+                        interactionTick++
+                        vm.playNext()
+                    },
+                    modifier = Modifier.matchParentSize(),
+                )
+            }
 
-        // 实时翻译字幕层：叠加在画面下方（画中画 / 无频道 / 播放出错 / 投屏中时不显示）
-        if (!pip && channel != null && state.translate.enabled && state.error == null && !casting) {
-            SubtitleOverlay(
-                t = state.translate,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(
-                        start = 20.dp,
-                        end = 20.dp,
-                        bottom = if (controlsVisible) 70.dp else 20.dp,
-                    ),
-            )
-        }
+            // 实时翻译字幕层：叠加在画面下方（画中画 / 无频道 / 播放出错 / 投屏中时不显示）
+            if (!pip && channel != null && state.translate.enabled && state.error == null && !casting) {
+                SubtitleOverlay(
+                    t = state.translate,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(
+                            start = 20.dp,
+                            end = 20.dp,
+                            bottom = if (controlsVisible) 70.dp else 20.dp,
+                        ),
+                )
+            }
 
-        // 投屏遮罩：本地 ExoPlayer 已停止，用暗色遮罩盖住最后一帧。控制条隐藏时显示完整投屏信息与「停止投屏」按钮；
-        // 控制条显示时（用户点击画面）让位给控制条，投屏状态显示在顶部栏副标题里。
-        if (!pip && channel != null && casting && cast.activeDevice != null) {
-            CastingOverlay(
-                deviceName = cast.activeDevice?.displayName ?: "电视",
-                switching = cast.connectingDeviceId != null,
-                playing = cast.castPlaying,
-                showDetails = !controlsVisible,
-                onStop = { vm.stopCast() },
-                modifier = Modifier.matchParentSize(),
-            )
-        }
+            // 投屏遮罩：本地 ExoPlayer 已停止，用暗色遮罩盖住最后一帧。控制条隐藏时显示完整投屏信息与「停止投屏」按钮；
+            // 控制条显示时（用户点击画面）让位给控制条，投屏状态显示在顶部栏副标题里。
+            if (!pip && channel != null && casting && cast.activeDevice != null) {
+                CastingOverlay(
+                    deviceName = cast.activeDevice?.displayName ?: "电视",
+                    switching = cast.connectingDeviceId != null,
+                    playing = cast.castPlaying,
+                    showDetails = !controlsVisible,
+                    onStop = { vm.stopCast() },
+                    modifier = Modifier.matchParentSize(),
+                )
+            }
 
-        if (!pip && channel != null && controlsVisible && state.error == null) {
-            ControlsOverlay(
-                vm = vm,
-                state = state,
-                channel = channel,
-                isFullscreen = isFullscreen,
-                applyInsets = isFullscreen,
-                onInteract = { interactionTick++ },
-                onRequestPip = onRequestPip,
-                onOpenTranslate = onOpenTranslate,
-                onOpenCast = onOpenCast,
-                modifier = Modifier.matchParentSize(),
-            )
+            if (!pip && channel != null && controlsVisible && state.error == null) {
+                ControlsOverlay(
+                    vm = vm,
+                    state = state,
+                    channel = channel,
+                    isFullscreen = isFullscreen,
+                    applyInsets = isFullscreen,
+                    onInteract = { interactionTick++ },
+                    onRequestPip = onRequestPip,
+                    onOpenTranslate = onOpenTranslate,
+                    onOpenCast = onOpenCast,
+                    modifier = Modifier.matchParentSize(),
+                )
+            }
         }
     }
 }
@@ -546,6 +601,7 @@ private fun RoundControl(
     contentDescription: String,
     size: Dp,
     primary: Boolean = false,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     Box(
@@ -554,14 +610,14 @@ private fun RoundControl(
             .clip(CircleShape)
             .background(if (primary) Color.White.copy(alpha = 0.94f) else Color.Black.copy(alpha = 0.45f))
             .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape)
-            .clickable(onClick = onClick),
+            .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             painter = painterResource(icon),
             contentDescription = contentDescription,
             modifier = Modifier.size(size * 0.46f),
-            tint = if (primary) Color(0xFF0A1020) else Color.White,
+            tint = (if (primary) Color(0xFF0A1020) else Color.White).copy(alpha = if (enabled) 1f else 0.35f),
         )
     }
 }
@@ -629,6 +685,8 @@ private fun ErrorOverlay(
     message: String,
     onRetry: () -> Unit,
     onNext: () -> Unit,
+    nextLabel: String = "下一个频道",
+    showNext: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -659,7 +717,286 @@ private fun ErrorOverlay(
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PillButton(text = "重试", onClick = onRetry)
-                PillButton(text = "下一个频道", onClick = onNext, subtle = true)
+                if (showNext) {
+                    PillButton(text = nextLabel, onClick = onNext, subtle = true)
+                }
+            }
+        }
+    }
+}
+
+// ═════════════════════════ 点播（本地 / NAS 视频）控制层 ═════════════════════════
+
+/** 点播角标：本地播放 / NAS 点播 / 已播完。 */
+@Composable
+private fun VodBadge(isNas: Boolean, ended: Boolean) {
+    val shape = RoundedCornerShape(50)
+    val dotColor = when {
+        ended -> Gold
+        isNas -> Gold
+        else -> AccentCyan
+    }
+    Row(
+        modifier = Modifier
+            .clip(shape)
+            .background(Color.Black.copy(alpha = 0.45f))
+            .border(1.dp, Color.White.copy(alpha = 0.25f), shape)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(6.dp).clip(CircleShape).background(dotColor))
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = if (ended) "已播完" else if (isNas) "NAS 点播" else "本地播放",
+            color = Color.White,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.4.sp,
+        )
+    }
+}
+
+/**
+ * 点播视频的控制浮层（仅已激活点播且控制条可见时显示）：
+ * 顶部：标题 + 来源 / 倍速 + 角标；中间：上一集 / 播放暂停 / 下一集；
+ * 底部：进度条（可拖动 / 点击跳转）+ 当前时间 / 总时长 + 倍速 / 静音 / 画中画 / 全屏。
+ */
+@Composable
+private fun VodControlsOverlay(
+    vm: LiveViewModel,
+    vod: VodState,
+    item: VodItem,
+    muted: Boolean,
+    autoPlayNext: Boolean,
+    isFullscreen: Boolean,
+    applyInsets: Boolean,
+    onInteract: () -> Unit,
+    onRequestPip: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val pipSupported = remember {
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+    }
+    val topInsetModifier = if (applyInsets) {
+        Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+    } else Modifier
+    val bottomInsetModifier = if (applyInsets) {
+        Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+    } else Modifier
+
+    val durationMs = vod.durationMs
+    val canSeek = durationMs > 0
+    // 拖动进度条时的临时位置（毫秒）；松手后清空并真正 seek
+    var scrubMs by remember(item.uri) { mutableStateOf<Float?>(null) }
+    val shownPosition = scrubMs?.toLong() ?: vod.positionMs
+    val sliderMax = maxOf(durationMs.toFloat(), 1f)
+
+    Box(modifier) {
+        // ───── 顶部栏 ─────
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.72f), Color.Transparent)))
+                .then(topInsetModifier)
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (isFullscreen) {
+                IconBtn(
+                    icon = R.drawable.ic_arrow_back,
+                    contentDescription = "退出全屏",
+                    onClick = {
+                        onInteract()
+                        vm.setFullscreen(false)
+                    },
+                    tint = Color.White,
+                    background = Color.Black.copy(alpha = 0.35f),
+                )
+                Spacer(Modifier.width(6.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = item.title,
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val subtitle = buildString {
+                    append(if (item.source == VodSource.LOCAL) "本地视频" else "NAS 影视")
+                    if (item.location.isNotBlank() && item.location != "已添加的视频") append(" · ").append(item.location)
+                    if (vod.speed != 1f) append(" · 倍速 ").append(VodRules.formatSpeed(vod.speed))
+                }
+                Text(
+                    text = subtitle,
+                    color = Color.White.copy(alpha = 0.68f),
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            VodBadge(isNas = item.source == VodSource.NAS, ended = vod.ended)
+        }
+
+        // ───── 中间：上一集 / 播放暂停 / 下一集 ─────
+        Row(
+            modifier = Modifier.align(Alignment.Center),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (isFullscreen) 24.dp else 18.dp),
+        ) {
+            RoundControl(R.drawable.ic_skip_previous, "上一个视频", 44.dp, enabled = vod.hasPrev) {
+                onInteract()
+                vm.vodPrev()
+            }
+            RoundControl(
+                icon = when {
+                    vod.playing -> R.drawable.ic_pause
+                    vod.ended -> R.drawable.ic_refresh
+                    else -> R.drawable.ic_play
+                },
+                contentDescription = when {
+                    vod.playing -> "暂停"
+                    vod.ended -> "重新播放"
+                    else -> "播放"
+                },
+                size = 62.dp,
+                primary = true,
+            ) {
+                onInteract()
+                vm.toggleVodPlayPause()
+            }
+            RoundControl(R.drawable.ic_skip_next, "下一个视频", 44.dp, enabled = vod.hasNext) {
+                onInteract()
+                vm.vodNext()
+            }
+        }
+
+        // ───── 底部栏：进度条 + 功能按钮 ─────
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.88f))))
+                .then(bottomInsetModifier)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = VodRules.formatDuration(shownPosition),
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                )
+                Slider(
+                    value = shownPosition.toFloat().coerceIn(0f, sliderMax),
+                    onValueChange = { value ->
+                        if (canSeek) {
+                            scrubMs = value
+                            onInteract()
+                        }
+                    },
+                    onValueChangeFinished = {
+                        val target = scrubMs
+                        if (target != null && canSeek) {
+                            vm.vodSeekTo(target.toLong())
+                            onInteract()
+                        }
+                        scrubMs = null
+                    },
+                    valueRange = 0f..sliderMax,
+                    enabled = canSeek,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(30.dp)
+                        .padding(horizontal = 4.dp),
+                    colors = SliderDefaults.colors(
+                        thumbColor = Color.White,
+                        activeTrackColor = AccentCyan,
+                        inactiveTrackColor = Color.White.copy(alpha = 0.26f),
+                        disabledThumbColor = Color.White.copy(alpha = 0.55f),
+                        disabledActiveTrackColor = Color.White.copy(alpha = 0.36f),
+                        disabledInactiveTrackColor = Color.White.copy(alpha = 0.18f),
+                    ),
+                )
+                Text(
+                    text = VodRules.formatDuration(if (durationMs > 0) durationMs else item.durationMs),
+                    color = Color.White.copy(alpha = 0.82f),
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                // 倍速：点击循环切换 0.5x → 0.75x → 1.0x → 1.25x → 1.5x → 2.0x
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(alpha = 0.14f))
+                        .clickable {
+                            onInteract()
+                            vm.vodCycleSpeed()
+                        }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "倍速 ${VodRules.formatSpeed(vod.speed)}",
+                        color = if (vod.speed != 1f) AccentCyan else Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                    )
+                }
+                if (vod.ended) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = when {
+                            vod.hasNext && autoPlayNext -> "即将播放下一集…"
+                            vod.hasNext -> "已播放完毕 · 可点下一集继续，或重新播放"
+                            else -> "已播放完毕 · 点击播放键可重新播放"
+                        },
+                        color = Color.White.copy(alpha = 0.78f),
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                IconBtn(
+                    icon = if (muted) R.drawable.ic_volume_off else R.drawable.ic_volume,
+                    contentDescription = if (muted) "取消静音" else "静音",
+                    onClick = {
+                        onInteract()
+                        vm.toggleMute()
+                    },
+                    tint = Color.White,
+                )
+                Spacer(Modifier.width(4.dp))
+                if (pipSupported) {
+                    IconBtn(
+                        icon = R.drawable.ic_pip,
+                        contentDescription = "画中画",
+                        onClick = {
+                            onInteract()
+                            onRequestPip()
+                        },
+                        tint = Color.White,
+                    )
+                    Spacer(Modifier.width(4.dp))
+                }
+                IconBtn(
+                    icon = if (isFullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
+                    contentDescription = if (isFullscreen) "退出全屏" else "全屏",
+                    onClick = {
+                        onInteract()
+                        vm.setFullscreen(!isFullscreen)
+                    },
+                    tint = Color.White,
+                )
             }
         }
     }

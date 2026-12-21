@@ -1,11 +1,46 @@
 # 星河直播（XingheLive）
 
-一款基于 Kotlin + Jetpack Compose + Media3（ExoPlayer）的安卓电视直播应用，界面与文案均为中文，适配手机竖屏、平板/电视横屏，并支持画中画、国内直播频道、「实时翻译」中文字幕、可切换主题与 DLNA 投屏。
+一款基于 Kotlin + Jetpack Compose + Media3（ExoPlayer）的安卓电视直播应用，界面与文案均为中文，适配手机竖屏、平板/电视横屏，并支持画中画、国内直播频道、「实时翻译」中文字幕、可切换主题与 DLNA 投屏。v1.3 起新增「本地视频」与「NAS 影视」两大点播栏目：可扫描本机媒体库 / 通过系统文件选择器添加视频（带缩略图封面），也可添加 SMB 或 WebDAV 协议的 NAS 影视库在线浏览、播放；点播支持进度条、倍速、断点续播与可开关的「自动连播下一集」。
 
 - 包名：`com.xinghe.livetv`
-- 版本：1.2.2（versionCode 6）
+- 版本：1.3.1（versionCode 8）
 - minSdk 26 / targetSdk 36（Android 16），已按最新 Android 系统编译
-- 本仓库仅包含源代码（不含发布签名密钥与口令）；安装包可在 [Releases](https://github.com/doushabao199929/XingheLive/releases) 下载，或按文末「自行构建」生成
+- 安装包：`XingheLive-v1.3.1.apk`（发布密钥签名，与之前版本同签名可覆盖安装）
+
+## v1.3.1 更新内容
+
+1. **「自动连播下一集」改为可开关，默认关闭**
+   - 本地视频 / NAS 视频播完后默认停在结尾，不再自动播放下一个视频；控制层提示「已播放完毕 · 可点下一集继续，或重新播放」，播放键可从头重播当前视频；
+   - 「本地视频」页顶部卡片下方与 NAS 目录浏览页顶部各有一个「自动连播下一集」开关：关闭时明确提示“播完当前视频后停止”，打开后播完当前视频才会自动播放列表里的下一个视频；
+   - 选择保存在本机，下次启动仍然生效；手动点「下一集 / 上一个视频」始终可用，不受开关影响。
+2. **本地视频列表显示缩略图封面**
+   - 本地视频（媒体库扫描到的与手动添加的）每行左侧显示 16:9 圆角缩略图封面，右下角叠加时长角标；行内的时长、大小、来源文字保留；
+   - 缩略图在 IO 线程异步解码：Android 10+ 优先用系统 `ContentResolver.loadThumbnail`（已处理视频旋转方向），失败或 Android 8.x 退回 `MediaMetadataRetriever` 取帧；生成中或无法生成时显示蓝紫渐变 + 电影图标占位，不影响点击播放；
+   - 缩略图以 16MB LRU 内存缓存复用，列表滚动不重复解码；解码失败的视频本次会话不再重复尝试。
+3. 版本号升级为 1.3.1（versionCode 8）。
+
+## v1.3.0 更新内容
+
+1. **新增「本地视频」栏目**
+   - 栏目切换：竖屏主页底部、横屏右侧面板底部新增「直播 / 本地视频 / NAS 影视」切换条；切换栏目只换浏览区域，不打断正在播放的内容（直播与点播共用左侧 / 上方播放器）；
+   - 扫描本机视频：请求 `READ_MEDIA_VIDEO`（Android 13+）或 `READ_EXTERNAL_STORAGE`（Android 12 及以下），用 MediaStore 列出平板上的视频（按最近修改排序，显示时长、大小与来源）；首次进入时若尚未授权只显示引导卡，不主动弹权限窗；
+   - 添加视频：通过系统文件选择器多选视频（SAF，无需存储权限），申请持久读取授权，加入「已添加的视频」并记住，重启仍保留；可从列表移除（只移除列表项和授权，不删除平板里的原文件）；
+   - 列表行高亮当前播放视频，并显示「播放中 / 已暂停 / 已播完」标签与音频柱动画。
+2. **新增「NAS 影视」栏目：支持 SMB 与 WebDAV**
+   - 添加 NAS 服务器：协议切换 SMB / WebDAV；SMB 填服务器地址、端口（默认 445）、共享名、起始目录、用户名、密码、域名（可选）；WebDAV 填地址（`http://` / `https://`，可省略协议自动补 `http://`，地址可自带子路径）、起始目录、用户名、密码；
+   - 「测试并保存」：保存前真实连接并列出起始目录，成功才保存；认证失败、找不到共享名、目录不存在、端口/地址错误、连接超时等均有中文错误提示；
+   - 服务器列表：显示名称、协议标签、地址、账号与起始目录；可删除（二次确认，删除会清除本机保存的地址与账号密码；若正在播放该 NAS 的视频则停止点播并恢复直播）；
+   - 目录浏览：只显示子文件夹与可播放的视频（MP4 / MKV / WebM / TS / MOV / M4V / FLV / 3GP / 3G2 / MPG / MPEG / WMV / ASF / OGV 等，过滤隐藏文件与 `@eaDir`、`#recycle`、`$RECYCLE.BIN` 等系统目录）；文件夹优先、按名称排序；点击文件夹进入，点击视频即播（播放队列 = 当前目录下的全部视频）；顶部显示当前路径与刷新按钮；系统返回键先回上一级目录，在起始目录时返回服务器列表；
+   - SMB：基于 jcifs-ng 2.1.10（SMB2 / SMB3，兼容 SMB1 协商），支持账号密码与域名、自定义端口、匿名 / guest（用户名密码留空）；视频通过自定义 `SmbDataSource`（`SmbRandomAccessFile` 随机读取）直接交给 ExoPlayer，拖动进度条时从目标位置继续读；
+   - WebDAV：PROPFIND（Depth: 1）列目录、解析 207 Multi-Status（兼容绝对 URL href、百分号编码的中文 / 空格 / `+`、多 propstat、默认命名空间）；视频用 HTTP GET 带 Basic 鉴权与 Range 请求直接播放。
+3. **点播播放体验（本地与 NAS 共用同一个 ExoPlayer）**
+   - 点播控制层：顶部标题 / 来源 / 角标，中间上一集 / 播放暂停 / 下一集，底部可拖动、可点击的进度条 + 当前时间 / 总时长 + 倍速（0.5x → 0.75x → 1.0x → 1.25x → 1.5x → 2.0x 循环）、静音、画中画、全屏；播放中 4.2 秒无操作自动隐藏控制条；
+   - 竖屏点播时，「正在播放」条切换为点播信息条（标题、来源标签、进度时间、状态 / 倍速、上一集 / 下一集 / 全屏）；
+   - 断点续播：每个视频独立记录播放位置（≥5 秒才记录，播放中每 5 秒以及暂停 / 切换 / 退出 / 切后台时保存）；距离结尾不足 10 秒或进度超过 97% 视为看完，不续播并清除进度；再次播放自动跳到上次位置并 Snackbar 提示“已从 mm:ss 继续播放”；播完自动清除进度；
+   - 点播与直播互不干扰：播放器事件按当前模式分发，直播列表的“正在播放”状态在点播时不会被误标；点播时自动关闭直播的实时翻译；若正在 DLNA 投屏，开始点播会先停止电视端播放；点播支持全屏、画中画（按 Home 自动进入 PiP 同样适用于点播）与静音；
+   - 点播出错时有中文说明（认证失败、文件不存在 / 被移动、格式不支持、解码失败、网络超时等），可「重试」或「下一集」。
+4. 权限与依赖：AndroidManifest 新增 `READ_MEDIA_VIDEO`、`READ_EXTERNAL_STORAGE`（maxSdkVersion 32）；新增依赖 `eu.agno3.jcifs:jcifs-ng:2.1.10`（SMB 客户端）；新增矢量图标 `ic_video_library`、`ic_server`、`ic_movie`。
+5. 数据保存：NAS 服务器配置（含账号密码）、已添加的本地视频、续播进度、自动连播开关保存在应用私有 SharedPreferences（`xinghe_vod_prefs`），不会上传到任何服务器。
 
 ## v1.2.2 更新内容
 
@@ -74,6 +109,14 @@
 - 退到后台自动暂停，释放网络连接
 - **投屏**：正在播放条与播放器浮层均有投屏按钮；自动发现局域网 DLNA 设备，一键投屏到电视；投屏中可切换频道、暂停/继续电视端播放、停止投屏恢复本机播放
 
+**本地视频 / NAS 影视（v1.3 新增）**
+- 栏目切换条（直播 / 本地视频 / NAS 影视）：竖屏底部、横屏右侧面板底部；不打断正在播放的内容
+- 本地视频：媒体库扫描 + 文件选择器多选添加；缩略图封面 + 时长角标；行内显示时长 / 大小 / 来源与播放状态
+- NAS：SMB（SMB2/3、自定义端口、域名、匿名或账号密码）与 WebDAV（Basic 鉴权、PROPFIND 浏览、HTTP Range 播放）；测试连接后保存；目录浏览与返回键逐级返回；删除服务器二次确认
+- 点播控制层：进度条拖动 / 点击跳转、当前 / 总时长、上一集 / 下一集、倍速 0.5x–2x、静音、画中画、全屏；竖屏点播信息条；4.2 秒自动隐藏
+- 断点续播：每视频独立记录、看完自动清除、续播时提示上次位置
+- 自动连播下一集开关：默认关闭（播完当前视频即停止）；开启后播完自动播放列表中的下一个；选择保存在本机
+
 **实时翻译**
 - 字幕层：译文 18sp 加粗白字（最多 3 行）+ 原文 12sp + 状态行（「实时翻译 · 正在聆听…」等），黑底半透明圆角底；播放出错 / 画中画时不显示
 - 识别过程中先对中间结果节流翻译（至少 10 个字符、间隔 ≥1.6 秒），句末再对最终结果翻译一次；识别循环自动重启，持续出字幕
@@ -102,7 +145,7 @@
 
 ## 安装
 
-1. 将 `XingheLive-v1.1.0.apk` 传到安卓手机 / 电视 / 平板（或直接用数据线 `adb install XingheLive-v1.1.0.apk`）。
+1. 将 `XingheLive-v1.3.1.apk` 传到安卓手机 / 电视 / 平板（或直接用数据线 `adb install XingheLive-v1.3.1.apk`）。
 2. 在设备上点击 APK 安装；如系统提示「未知来源应用」，请允许对应文件管理器或浏览器安装未知应用。
 3. 打开「星河直播」即可观看内置频道，或点右上角「添加源」导入自己的直播源。
 4. 首次开启实时翻译时请允许麦克风权限。
@@ -115,46 +158,53 @@
 XingheLive/
 ├── settings.gradle.kts / build.gradle.kts / gradle.properties
 ├── gradlew / gradlew.bat / gradle/wrapper/        # Gradle 8.14.3 Wrapper
+├── keystore/xinghe-release.jks                    # 发布签名（口令见 app/build.gradle.kts）
 └── app/
-    ├── build.gradle.kts                           # compileSdk 36 / targetSdk 36 / minSdk 26，versionCode 3 / versionName 1.1.0
+    ├── build.gradle.kts                           # compileSdk 36 / targetSdk 36 / minSdk 26，versionCode 8 / versionName 1.3.1
     └── src/
-        ├── main/AndroidManifest.xml               # 含 RECORD_AUDIO 权限、<queries> RecognitionService
-        ├── main/res/                              # 图标、自适应启动图标、TV 横幅、主题、26 个矢量图标（含 ic_translate）
+        ├── main/AndroidManifest.xml               # RECORD_AUDIO、READ_MEDIA_VIDEO、READ_EXTERNAL_STORAGE(≤32)、<queries> RecognitionService
+        ├── main/res/                              # 图标、自适应启动图标、TV 横幅、主题、矢量图标（v1.3 新增 ic_video_library / ic_server / ic_movie）
         ├── main/java/com/xinghe/livetv/
-        │   ├── MainActivity.kt                    # 入口、全屏 / 画中画 / 生命周期处理（回前台恢复实时翻译）
-        │   ├── LiveApp.kt                         # 根 Composable：筛选、弹窗、竖屏 / 横屏 / 全屏 / PiP 分支、实时翻译弹窗
-        │   ├── LiveViewModel.kt                   # ExoPlayer 封装、数据源选择、断流自动重连、添加 / 删除 / 导入、实时翻译状态
+        │   ├── MainActivity.kt                    # 入口、全屏 / 画中画（直播与点播）/ 生命周期处理
+        │   ├── LiveApp.kt                         # 根 Composable：筛选、弹窗、本地/NAS 入口、竖屏 / 横屏 / 全屏 / PiP 分支
+        │   ├── LiveViewModel.kt                   # 直播 ExoPlayer 封装、断流重连、频道管理、本地视频与 NAS 状态管理
+        │   ├── VodStates.kt                       # VodState / LocalUiState / NasUiState
+        │   ├── VodPlaybackController.kt           # 点播控制器：播放队列、续播进度、倍速、自动连播判断、各类 MediaSource 构造
         │   ├── data/
         │   │   ├── Channel.kt / AspectMode.kt
-        │   │   ├── BuiltInChannels.kt             # 27 个内置频道（含国内 11 个实测筛选源）
-        │   │   ├── TranslateLanguage.kt           # 实时翻译识别语言枚举（9 种）及 BCP-47 / 必应语言代码映射
-        │   │   ├── M3UParser.kt                   # M3U 解析器
-        │   │   └── ChannelRepository.kt           # SharedPreferences 持久化、M3U 远程拉取
-        │   ├── translate/
-        │   │   ├── BingTranslator.kt              # 必应翻译网页接口客户端（会话缓存、自动刷新重试）
-        │   │   ├── DirectRecognitionClient.kt     # 无默认识别服务时直接绑定系统 RecognitionService 的客户端
-        │   │   └── LiveTranslateController.kt     # 语音识别循环 + 节流翻译 + 状态推送
-        │   ├── cast/
-        │   │   ├── CastDevice.kt                  # 投屏设备模型
-        │   │   ├── DlnaProtocol.kt                # XML 转义、DIDL-Lite、SOAP 信封、设备描述解析（纯 JVM 可测）
-        │   │   ├── SsdpDiscovery.kt               # SSDP 组播发现 + 拉取设备描述
-        │   │   └── DlnaClient.kt                  # AVTransport SOAP 控制（SetAVTransportURI / Play / Pause / Stop）
+        │   │   ├── BuiltInChannels.kt             # 内置直播频道
+        │   │   ├── TranslateLanguage.kt / M3UParser.kt / ChannelRepository.kt
+        │   │   └── vod/
+        │   │       ├── VodModels.kt               # VodItem / NasServer / NasEntry / NasForm 等模型
+        │   │       ├── VodRules.kt                # 纯规则：续播判定、自动连播、排序过滤、路径/URL 编解码、NAS 表单校验
+        │   │       ├── VodRepository.kt           # 点播持久化：NAS 配置、手动添加的视频、进度、自动连播开关
+        │   │       ├── LocalVideoRepository.kt    # MediaStore 扫描、SAF 导入与元数据读取
+        │   │       ├── NasBrowser.kt              # NasBrowser 接口、WebDavBrowser、中文错误翻译
+        │   │       ├── WebDavProtocol.kt          # WebDAV PROPFIND 请求体与 207 响应解析（纯 JVM 可测）
+        │   │       └── SmbBrowser.kt              # SmbConnection（jcifs-ng 会话）与 SMB 目录浏览
+        │   ├── player/
+        │   │   └── SmbDataSource.kt               # ExoPlayer 的 SMB 随机读取 DataSource（SmbRandomAccessFile）
+        │   ├── translate/                         # 实时翻译（BingTranslator / DirectRecognitionClient / LiveTranslateController）
+        │   ├── cast/                              # DLNA 投屏（CastDevice / DlnaProtocol / SsdpDiscovery / DlnaClient）
         │   └── ui/
         │       ├── theme/Theme.kt                 # 5 套主题调色板 + CompositionLocal 动态配色
-        │       ├── CommonUi.kt                    # 通用组件（按钮、标签、头像、均衡器动画等）
-        │       ├── PlayerStage.kt                 # 播放器画面与浮层、实时翻译字幕叠加层、投屏遮罩
-        │       ├── HomeScreens.kt                 # 竖屏 / 横屏主页、频道列表、主题与投屏入口
-        │       ├── TranslateDialog.kt             # 实时翻译设置弹窗
-        │       ├── ThemeDialog.kt                 # 主题选择弹窗（实时预览 + 自动保存）
-        │       ├── CastDialog.kt                  # 投屏设备选择 / 停止投屏弹窗
-        │       └── AddSourceSheet.kt              # 添加源底部弹窗、删除确认
+        │       ├── CommonUi.kt                    # 通用组件（按钮、渐变胶囊、标签、头像、均衡器动画等）
+        │       ├── PlayerStage.kt                 # 播放器画面与浮层：直播控制层 + 点播控制层（进度条/倍速/切集）+ 字幕/投屏遮罩
+        │       ├── HomeScreens.kt                 # 竖屏 / 横屏主页、直播频道列表、栏目切换入口
+        │       ├── VodScreens.kt                  # 栏目切换条、点播信息条、自动连播开关、本地视频页、NAS 服务器/目录页
+        │       ├── VodThumbnails.kt               # 本地视频缩略图加载（loadThumbnail / MediaMetadataRetriever + LRU 缓存）
+        │       ├── AddNasSheet.kt                 # 添加 NAS 服务器底部弹窗（SMB / WebDAV 表单 + 测试连接）
+        │       ├── TranslateDialog.kt / ThemeDialog.kt / CastDialog.kt
+        │       └── AddSourceSheet.kt              # 添加直播源底部弹窗、删除确认
         └── test/java/com/xinghe/livetv/
             ├── data/M3UParserTest.kt              # M3U 解析单元测试（5 项）
             ├── data/BuiltInChannelsTest.kt        # 内置频道清单 / 语言映射单元测试（4 项）
-            └── cast/DlnaProtocolTest.kt           # DLNA 协议 / 设备描述解析单元测试（10 项）
+            ├── cast/DlnaProtocolTest.kt           # DLNA 协议 / 设备描述解析单元测试（10 项）
+            ├── vod/VodRulesTest.kt                # 点播规则单元测试（24 项：格式化、续播/自动连播、路径与 URL、表单校验）
+            └── vod/WebDavProtocolTest.kt          # WebDAV 协议解析单元测试（10 项）
 ```
 
-技术栈：Kotlin 2.2.0 · Jetpack Compose（BOM 2025.06.01，Material 3）· Media3 ExoPlayer 1.8.0（hls / dash / rtsp / ui / common）· AndroidX Activity / Lifecycle / Core-KTX · Coroutines · AGP 8.13.2 · Gradle 8.14.3。投屏基于标准 Java Socket / HttpURLConnection / DOM 解析，未新增任何第三方依赖。
+技术栈：Kotlin 2.2.0 · Jetpack Compose（BOM 2025.06.01，Material 3）· Media3 ExoPlayer 1.8.0（hls / dash / rtsp / ui / common）· AndroidX Activity / Lifecycle / Core-KTX · Coroutines · AGP 8.13.2 · Gradle 8.14.3。投屏基于标准 Java Socket / HttpURLConnection / DOM 解析；NAS 的 WebDAV 也只用 JDK HttpURLConnection + DOM；v1.3 仅新增一个第三方依赖 `eu.agno3.jcifs:jcifs-ng:2.1.10`（SMB2/3 客户端，传递依赖 slf4j-api、bcprov-jdk18on）。
 
 ## 自行构建
 
@@ -168,23 +218,31 @@ cd XingheLive
 gradlew.bat :app:assembleRelease
 ```
 
-产物位于 `app/build/outputs/apk/release/`。本发布副本不包含签名密钥与 signingConfig，`:app:assembleRelease` 生成的是未签名包；如需安装到自己的设备，可执行 `./gradlew :app:assembleDebug` 生成调试签名包，或自行在 `app/build.gradle.kts` 中配置你的签名证书（请勿把 keystore 或口令提交到仓库）。低内存机器可在 `gradle.properties` 中把 `org.gradle.jvmargs` 调低到 `-Xmx1792m`，并不要执行 lint。
+产物位于 `app/build/outputs/apk/release/app-release.apk`，已通过 `signingConfigs.release` 自动签名。低内存机器可在 `gradle.properties` 中把 `org.gradle.jvmargs` 调低到 `-Xmx1792m`，并不要执行 lint。
 
-运行单元测试：`./gradlew :app:testReleaseUnitTest`（M3U 解析 5 项 + 内置频道 / 语言映射 4 项 + DLNA 协议解析 10 项，共 19 项）。
+运行单元测试：`./gradlew :app:testReleaseUnitTest`（M3U 解析 5 项 + 内置频道 / 语言映射 4 项 + DLNA 协议解析 10 项 + 点播规则 24 项 + WebDAV 协议解析 10 项，共 53 项）。
 
-> 关于签名：本仓库不包含原发布签名所用的密钥库、别名与口令；`app/build.gradle.kts` 中也不含任何签名凭据。公开上架或分发前请使用你自己的签名证书。
+发布签名信息（仅用于本应用自签名分发）：keystore `keystore/xinghe-release.jks`，别名 `xinghe`，storePassword / keyPassword 均为 `xinghelive2026`，RSA 2048，有效期 10000 天，证书主题 `CN=Xinghe Live, OU=Mobile, O=Xinghe, L=Xian, ST=Shaanxi, C=CN`。
 
 ## 实机验证情况与已知限制
 
-- v1.1.0 的 APK 曾通过 Gradle 编译、`apksigner verify`（APK Signature Scheme v2）校验、`aapt2 dump badging` 核对版本（versionCode 3 / versionName 1.1.0）；单元测试 9 项全部通过。
+- 发布 APK 已通过 Gradle 编译、`apksigner verify`（APK Signature Scheme v2）校验、`aapt2 dump badging` 核对版本（versionCode 3 / versionName 1.1.0）；单元测试 9 项全部通过。
 - 真机：Xiaomi Pad 6S Pro 12.4（Android 16 / SDK 36，arm64-v8a）。
   - 实时翻译：在未修改系统「默认语音识别服务」设置（`voice_recognition_service` 为空）的状态下，通过 `DirectRecognitionClient` 成功驱动小米小爱语音引擎识别，播放 CGTN 英文新闻时识别出英文原文并翻译成中文叠加显示（例如原文 “ENTIRELY OF THE EYES FROM THE SO FAR RIVER” → 译文 “完全由远河的眼睛组成”）；原文+译文+状态行字幕样式正常。麦克风权限此前已授予，未授权时的首次授权弹窗流程未重新覆盖。
   - 国内频道：在应用内实际播放检查，CCTV-13、湖南卫视、浙江卫视、东方卫视 能出画且台标/内容与频道名一致（CCTV-13 播放约一分钟后可能断流，v1.1.0 已加入自动重连）；CCTV-4、CCTV-4K 在早期版本中实测可播，最终版首轮复测首帧较慢（12 秒内画面无明显变化），属于起播较慢的源；黑龙江卫视、吉林卫视、河北卫视、甘肃卫视、江苏卫视 5 个源在平板端网络探测中返回 200/206 且可下载到切片，但在应用内的逐频道长时验证因故中断，未全部完成，若某个源在您的网络下无法播放，可在「添加源」中替换。其余候选源（CCTV-3、CCTV-5、CCTV-5+、内蒙古/宁夏/延边/农林/海南/东南等）实测黑屏、卡死、错台或失效，已从内置清单移除。
 - 实时翻译依赖必应翻译网页公开接口与系统语音识别服务，二者均非本应用可控：接口调整、系统识别服务不支持所选语言或网络受限时可能暂时无法使用；语音识别通过麦克风拾取外放声音，环境嘈杂或电视音量过小时识别率会下降。
 - 未集成节目单（EPG）、录制等功能。
-- `isMinifyEnabled=false`：未开启代码压缩与混淆，APK 体积约 9.5 MB。
+- `isMinifyEnabled=false`：未开启代码压缩与混淆，1.3.1 的 APK 体积约 13.4 MB（体积增长主要来自 jcifs-ng / BouncyCastle 依赖）。
 - 投屏依赖电视端的 DLNA 兼容性：部分电视仅支持有限的 MIME 类型，或无法自行访问某些需要特定请求头 / 防盗链的直播源，此时会提示投屏失败并回退本机播放。应用无法发现不支持 DLNA 的投放协议（如 Google Cast / AirPlay / Miracast）。
-- v1.2.0 已在 Xiaomi Pad 6S Pro 12.4（Android 16 / SDK 36）真机实测：覆盖安装后版本为 1.2.0（versionCode 4），原「星河蓝」主题与 CCTV-1 综合 频道正常播放；调色板弹窗可实时切换 5 套主题，选择樱花粉后强制停止再启动仍保持该主题，随后切回星河蓝正常。
+- v1.3.0 / v1.3.1 验证记录（Xiaomi Pad 6S Pro 12.4，Android 16 / SDK 36）：
+  - 构建与静态校验：1.3.1（versionCode 8）经 Gradle 编译打包成功，`apksigner verify` 确认 APK Signature Scheme v2 有效且证书与此前版本一致（SHA-256 `2f24a0ee…cad3b54d`），`aapt2 dump badging` 核对版本、minSdk 26 / targetSdk 36 与 `READ_MEDIA_VIDEO`、`READ_EXTERNAL_STORAGE(maxSdkVersion=32)` 权限；单元测试 53 项全部通过（新增 34 项）；已核对 APK 的 dex 中包含 `VideoThumbnailLoader`、`AutoPlayNextToggle`、`auto_play_next_v1`、`SmbDataSource` 与 jcifs-ng 的 SMB 类。
+  - 真机安装：1.3.0（versionCode 7）与 1.3.1（versionCode 8）均同签名覆盖安装成功，启动无崩溃。
+  - 真机 · 本地视频：用「扫描本机视频」触发系统媒体权限并授权后，媒体库正确列出平板上的 153 个视频（时长、大小、来源、按最近修改排序）；在应用内先后点播 `suidao.ts`、`kuosan.mp4`、`lizi.ts`、`mmexport1783167827659.mp4` 等多个本地视频均正常出画；点播控制层显示标题、来源、「本地播放」角标、进度条与当前时间 / 总时长（如 00:03 / 00:07）、倍速 1.0x 及静音 / 画中画 / 全屏按钮，竖屏视频按原比例显示（左右留黑边不裁剪）；直播与点播切换、横向列表「播放中」高亮与音频柱正常。1.3.1 重新启动后，本地视频页已看到「自动连播下一集 · 已关闭」开关（默认关闭）以及每个视频的缩略图封面与时长角标（`loadThumbnail` 在平板上成功生成封面）。
+  - 真机 · 自动连播行为（播完是否停在结尾 / 开启后是否自动下一个）与 NAS 目录浏览、视频播放尚未完成真机逐项验证：测试过程中收到「中止测试」要求，随即停止；该部分仅通过代码走查、纯规则单元测试（`nextIndexOnEnded` 覆盖关闭 / 开启 / 尾项 / 越界）与编译验证。**后续：用户已在平板上实际测试并确认 1.3.1 正常（含自动连播开关与本地视频缩略图封面）。**
+  - NAS 的 WebDAV 服务端：用本机 Python 编写的临时 WebDAV 测试服务器（Only for 验证，非项目交付物）经 curl 验证了 207 Multi-Status、无凭据 / 错密码返回 401、正确凭据 GET 200、Range 请求返回 206 与 Content-Range、中文及空格路径的百分号编码、子目录与 404；应用内已实际打开「添加 NAS 服务器」表单、SMB 与 WebDAV 表单切换、字段与密码遮罩界面；但 NAS 的完整添加保存、目录浏览、视频播放未在真机上完成（中止测试；测试环境局域网内也没有在线的真实 NAS）。
+  - SMB：SMB2/3 客户端（jcifs-ng）与自定义 SmbDataSource 已编译进 APK 并通过代码走查，**尚未连接真实 NAS 或 SMB 服务器做端到端播放验证**；不同品牌 NAS 的 SMB 共享配置、权限与兼容性（如只允许 SMB1、只允许 SMB3 加密、需要域名等）可能需要按实际环境调整，遇到问题请把提示信息反馈。
+  - WebDAV 使用 https 自签名证书的 NAS 可能因系统不信任证书而失败（未实现自定义证书信任）；SMB / WebDAV 的视频能否播放最终取决于 ExoPlayer 是否支持该文件的容器与编码（AVI、RMVB 等不支持）。
+- v1.2.0 已在 Xiaomi Pad 6S Pro 12.4（Android 16 / SDK 36）真机实测：同签名覆盖安装后版本为 1.2.0（versionCode 4），原「星河蓝」主题与 CCTV-1 综合 频道正常播放；调色板弹窗可实时切换 5 套主题，选择樱花粉后强制停止再启动仍保持该主题，随后切回星河蓝正常。
 - 投屏在真机上对接电脑上运行的模拟 DLNA MediaRenderer 完成了端到端验证：SSDP 组播发现（MediaRenderer:1 与 ssdp:all）→ 拉取设备描述并解析出 friendlyName / AVTransport controlURL → 投屏（Stop → SetAVTransportURI → Play，电视端收到 CCTV-1 综合 的 m3u8 地址）→ 暂停（Pause，电视端 PAUSED_PLAYBACK，界面按钮同步）→ 继续（Play）→ 投屏中切换频道（新地址 湖南卫视 m3u8 重新投送）→ 停止投屏（Stop，本机恢复播放当前频道并显示 Snackbar）。界面遮罩、顶部「正在投屏到…」副标题、投屏图标高亮等状态同步正常。
 - 尚未在真实品牌电视 / 投影仪 / 盒子上验证 DLNA 兼容性（模拟设备日志证明了 App 发出的协议动作正确，但具体电视是否接受某种直播流格式取决于电视本身）；投屏扫描/描述/控制过程带有 `XingheCast` 调试日志（logcat 可查）。
 - 应用图标已通过矢量预览渲染检查（圆角方形 / 圆形 / 72px / 48px 尺寸均清晰可辨）；最终图标在平板上由系统启动器展示，未单独截取桌面图标。

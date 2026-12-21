@@ -52,6 +52,8 @@ import com.xinghe.livetv.LiveUiState
 import com.xinghe.livetv.LiveViewModel
 import com.xinghe.livetv.R
 import com.xinghe.livetv.data.Channel
+import com.xinghe.livetv.data.vod.HomeTab
+import com.xinghe.livetv.data.vod.NasServer
 import com.xinghe.livetv.ui.theme.AccentCyan
 import com.xinghe.livetv.ui.theme.AccentGradient
 import com.xinghe.livetv.ui.theme.Gold
@@ -82,6 +84,9 @@ fun HeaderBar(
     onOpenTheme: () -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    tab: HomeTab = HomeTab.LIVE,
+    onAddLocal: () -> Unit = {},
+    onOpenAddNas: () -> Unit = {},
 ) {
     Row(
         modifier = modifier
@@ -102,7 +107,11 @@ fun HeaderBar(
             )
             if (!compact) {
                 Text(
-                    text = "LIVE TV · 随时随地看直播",
+                    text = when (tab) {
+                        HomeTab.LIVE -> "LIVE TV · 随时随地看直播"
+                        HomeTab.LOCAL -> "LOCAL VIDEO · 本机视频随时看"
+                        HomeTab.NAS -> "NAS MEDIA · 局域网影视库"
+                    },
                     color = TextTertiary,
                     fontSize = 10.sp,
                     letterSpacing = 0.4.sp,
@@ -115,15 +124,21 @@ fun HeaderBar(
             onClick = onOpenTheme,
             tint = TextSecondary,
         )
-        IconBtn(
-            icon = R.drawable.ic_search,
-            contentDescription = if (searchActive) "关闭搜索" else "搜索频道",
-            onClick = onToggleSearch,
-            tint = if (searchActive) AccentCyan else TextSecondary,
-            background = if (searchActive) AccentCyan.copy(alpha = 0.12f) else Color.Transparent,
-        )
-        Spacer(Modifier.width(4.dp))
-        AddSourcePill(onClick = onAdd)
+        when (tab) {
+            HomeTab.LIVE -> {
+                IconBtn(
+                    icon = R.drawable.ic_search,
+                    contentDescription = if (searchActive) "关闭搜索" else "搜索频道",
+                    onClick = onToggleSearch,
+                    tint = if (searchActive) AccentCyan else TextSecondary,
+                    background = if (searchActive) AccentCyan.copy(alpha = 0.12f) else Color.Transparent,
+                )
+                Spacer(Modifier.width(4.dp))
+                AddSourcePill(onClick = onAdd)
+            }
+            HomeTab.LOCAL -> GradientPill(text = "添加视频", icon = R.drawable.ic_add, onClick = onAddLocal)
+            HomeTab.NAS -> GradientPill(text = "添加 NAS", icon = R.drawable.ic_add, onClick = onOpenAddNas)
+        }
     }
 }
 
@@ -370,7 +385,7 @@ fun EmptyChannels(title: String, subtitle: String, modifier: Modifier = Modifier
     }
 }
 
-/** 竖屏主页：标题栏 + 播放器 + 正在播放条 + 分类 + 频道列表。 */
+/** 竖屏主页：标题栏 + 播放器 + 正在播放条 + 栏目内容（直播 / 本地视频 / NAS 影视）+ 底部栏目切换。 */
 @Composable
 fun PortraitHome(
     vm: LiveViewModel,
@@ -387,9 +402,16 @@ fun PortraitHome(
     onOpenTranslate: () -> Unit,
     onOpenTheme: () -> Unit,
     onOpenCast: () -> Unit,
+    onSelectTab: (HomeTab) -> Unit,
+    onPickLocalFiles: () -> Unit,
+    onRequestMediaPermission: () -> Unit,
+    onOpenAddNas: () -> Unit,
+    onDeleteNasServer: (NasServer) -> Unit,
 ) {
     var searchActive by rememberSaveable { mutableStateOf(false) }
     val currentIndex = state.channels.indexOfFirst { it.id == state.currentChannelId } + 1
+    val tab = state.tab
+    val vodActive = state.vod.active
 
     Column(
         modifier = Modifier
@@ -404,6 +426,9 @@ fun PortraitHome(
             },
             onAdd = onAddSource,
             onOpenTheme = onOpenTheme,
+            tab = tab,
+            onAddLocal = onPickLocalFiles,
+            onOpenAddNas = onOpenAddNas,
         )
 
         Box(
@@ -427,70 +452,113 @@ fun PortraitHome(
         }
 
         Spacer(Modifier.height(10.dp))
-        NowPlayingStrip(
-            state = state,
-            position = currentIndex,
-            total = state.channels.size,
-            onTogglePlay = { if (state.error != null) vm.retry() else vm.togglePlayPause() },
-            onToggleFavorite = { state.currentChannel?.let { vm.toggleFavorite(it.id) } },
-            onFullscreen = { vm.setFullscreen(true) },
-            onOpenCast = onOpenCast,
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
-
-        if (searchActive) {
-            Spacer(Modifier.height(10.dp))
-            SearchRow(
-                query = query,
-                onQueryChange = onQueryChange,
-                onClose = {
-                    searchActive = false
-                    onQueryChange("")
-                },
+        // 正在播放条：点播视频与直播频道各自展示对应的信息与控件
+        if (vodActive) {
+            VodNowPlayingStrip(
+                vm = vm,
+                state = state,
+                onFullscreen = { vm.setFullscreen(true) },
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        } else {
+            NowPlayingStrip(
+                state = state,
+                position = currentIndex,
+                total = state.channels.size,
+                onTogglePlay = { if (state.error != null) vm.retry() else vm.togglePlayPause() },
+                onToggleFavorite = { state.currentChannel?.let { vm.toggleFavorite(it.id) } },
+                onFullscreen = { vm.setFullscreen(true) },
+                onOpenCast = onOpenCast,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
 
-        Spacer(Modifier.height(12.dp))
-        CategoryRow(
-            categories = categories,
-            selected = selectedCategory,
-            onSelect = onSelectCategory,
-        )
-        Spacer(Modifier.height(4.dp))
-
-        if (channels.isEmpty()) {
-            val searching = query.isNotBlank()
-            EmptyChannels(
-                title = if (searching) "没有找到相关频道" else "暂无频道",
-                subtitle = if (searching) "换个关键词试试吧" else "点击右上角「添加源」导入 M3U 直播列表",
-                modifier = Modifier.weight(1f, fill = false),
-            )
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                items(channels, key = { it.id }) { ch ->
-                    ChannelRow(
-                        channel = ch,
-                        isCurrent = ch.id == state.currentChannelId,
-                        isPlaying = state.playing && ch.id == state.currentChannelId,
-                        isFavorite = ch.id in state.favorites,
-                        onClick = { vm.playChannel(ch) },
-                        onToggleFavorite = { vm.toggleFavorite(ch.id) },
-                        onDelete = if (ch.builtIn) null else ({ onDeleteRequest(ch) }),
+        when (tab) {
+            HomeTab.LIVE -> {
+                if (searchActive) {
+                    Spacer(Modifier.height(10.dp))
+                    SearchRow(
+                        query = query,
+                        onQueryChange = onQueryChange,
+                        onClose = {
+                            searchActive = false
+                            onQueryChange("")
+                        },
+                        modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
+                Spacer(Modifier.height(12.dp))
+                CategoryRow(
+                    categories = categories,
+                    selected = selectedCategory,
+                    onSelect = onSelectCategory,
+                )
+                Spacer(Modifier.height(4.dp))
+                if (channels.isEmpty()) {
+                    val searching = query.isNotBlank()
+                    EmptyChannels(
+                        title = if (searching) "没有找到相关频道" else "暂无频道",
+                        subtitle = if (searching) "换个关键词试试吧" else "点击右上角「添加源」导入 M3U 直播列表",
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items(channels, key = { it.id }) { ch ->
+                            ChannelRow(
+                                channel = ch,
+                                isCurrent = !vodActive && ch.id == state.currentChannelId,
+                                isPlaying = !vodActive && state.playing && ch.id == state.currentChannelId,
+                                isFavorite = ch.id in state.favorites,
+                                onClick = { vm.playChannel(ch) },
+                                onToggleFavorite = { vm.toggleFavorite(ch.id) },
+                                onDelete = if (ch.builtIn) null else ({ onDeleteRequest(ch) }),
+                            )
+                        }
+                    }
+                }
+            }
+            HomeTab.LOCAL -> {
+                Spacer(Modifier.height(6.dp))
+                LocalVideoPane(
+                    vm = vm,
+                    state = state,
+                    translucent = false,
+                    onPickFiles = onPickLocalFiles,
+                    onRequestPermission = onRequestMediaPermission,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            HomeTab.NAS -> {
+                Spacer(Modifier.height(6.dp))
+                NasPane(
+                    vm = vm,
+                    state = state,
+                    translucent = false,
+                    onAddServer = onOpenAddNas,
+                    onDeleteServer = onDeleteNasServer,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
+
+        Spacer(Modifier.height(6.dp))
+        HomeTabBar(
+            selected = tab,
+            onSelect = onSelectTab,
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 8.dp),
+        )
     }
 }
 
-/** 横屏（非全屏）主页：左侧播放器 + 右侧频道侧栏。 */
+/** 横屏（非全屏）主页：左侧播放器 + 右侧内容面板（直播频道 / 本地视频 / NAS 影视）。 */
 @Composable
 fun LandscapeHome(
     vm: LiveViewModel,
@@ -507,10 +575,17 @@ fun LandscapeHome(
     onOpenTranslate: () -> Unit,
     onOpenTheme: () -> Unit,
     onOpenCast: () -> Unit,
+    onSelectTab: (HomeTab) -> Unit,
+    onPickLocalFiles: () -> Unit,
+    onRequestMediaPermission: () -> Unit,
+    onOpenAddNas: () -> Unit,
+    onDeleteNasServer: (NasServer) -> Unit,
 ) {
     var searchActive by rememberSaveable { mutableStateOf(false) }
     val panelWidth = (LocalConfiguration.current.screenWidthDp * 0.4f).coerceIn(300f, 380f).dp
     val palette = LocalXinghePalette.current
+    val tab = state.tab
+    val vodActive = state.vod.active
 
     Row(
         modifier = Modifier
@@ -538,8 +613,8 @@ fun LandscapeHome(
             modifier = Modifier
                 .width(panelWidth)
                 .fillMaxHeight()
-                // 右侧频道选择：整体背景透明度 15%（0.15 alpha），透出淡粉主题与猫爪 / 草莓图案。
-                // 面板内部自带主题底板（渐变 + 图案），避免播放器的独立合成层从半透明面板后透出。
+                // 右侧面板：整体背景 15% 不透明度，透出主题底板与樱花粉图案（与 v1.2.1 一致）。
+                // 面板内部自带主题底板（渐变 + 图案），避免播放器独立合成层从半透明面板后透出。
                 .xinghePanelBackdrop(palette = palette, veilAlpha = 0.15f)
                 .padding(top = 4.dp),
         ) {
@@ -552,55 +627,94 @@ fun LandscapeHome(
                 onAdd = onAddSource,
                 onOpenTheme = onOpenTheme,
                 compact = true,
+                tab = tab,
+                onAddLocal = onPickLocalFiles,
+                onOpenAddNas = onOpenAddNas,
             )
-            if (searchActive) {
-                SearchRow(
-                    query = query,
-                    onQueryChange = onQueryChange,
-                    onClose = {
-                        searchActive = false
-                        onQueryChange("")
-                    },
-                    translucent = true,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            CategoryRow(
-                categories = categories,
-                selected = selectedCategory,
-                onSelect = onSelectCategory,
-                translucent = true,
-            )
-            Spacer(Modifier.height(2.dp))
-            if (channels.isEmpty()) {
-                val searching = query.isNotBlank()
-                EmptyChannels(
-                    title = if (searching) "没有找到相关频道" else "暂无频道",
-                    subtitle = if (searching) "换个关键词试试吧" else "点击右上角「添加源」导入 M3U 直播列表",
-                )
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    items(channels, key = { it.id }) { ch ->
-                        ChannelRow(
-                            channel = ch,
-                            isCurrent = ch.id == state.currentChannelId,
-                            isPlaying = state.playing && ch.id == state.currentChannelId,
-                            isFavorite = ch.id in state.favorites,
-                            onClick = { vm.playChannel(ch) },
-                            onToggleFavorite = { vm.toggleFavorite(ch.id) },
-                            onDelete = if (ch.builtIn) null else ({ onDeleteRequest(ch) }),
+            when (tab) {
+                HomeTab.LIVE -> {
+                    if (searchActive) {
+                        SearchRow(
+                            query = query,
+                            onQueryChange = onQueryChange,
+                            onClose = {
+                                searchActive = false
+                                onQueryChange("")
+                            },
                             translucent = true,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                         )
                     }
+                    Spacer(Modifier.height(8.dp))
+                    CategoryRow(
+                        categories = categories,
+                        selected = selectedCategory,
+                        onSelect = onSelectCategory,
+                        translucent = true,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    if (channels.isEmpty()) {
+                        val searching = query.isNotBlank()
+                        EmptyChannels(
+                            title = if (searching) "没有找到相关频道" else "暂无频道",
+                            subtitle = if (searching) "换个关键词试试吧" else "点击右上角「添加源」导入 M3U 直播列表",
+                        )
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 20.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            items(channels, key = { it.id }) { ch ->
+                                ChannelRow(
+                                    channel = ch,
+                                    isCurrent = !vodActive && ch.id == state.currentChannelId,
+                                    isPlaying = !vodActive && state.playing && ch.id == state.currentChannelId,
+                                    isFavorite = ch.id in state.favorites,
+                                    onClick = { vm.playChannel(ch) },
+                                    onToggleFavorite = { vm.toggleFavorite(ch.id) },
+                                    onDelete = if (ch.builtIn) null else ({ onDeleteRequest(ch) }),
+                                    translucent = true,
+                                )
+                            }
+                        }
+                    }
+                }
+                HomeTab.LOCAL -> {
+                    LocalVideoPane(
+                        vm = vm,
+                        state = state,
+                        translucent = true,
+                        onPickFiles = onPickLocalFiles,
+                        onRequestPermission = onRequestMediaPermission,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(top = 4.dp),
+                    )
+                }
+                HomeTab.NAS -> {
+                    NasPane(
+                        vm = vm,
+                        state = state,
+                        translucent = true,
+                        onAddServer = onOpenAddNas,
+                        onDeleteServer = onDeleteNasServer,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(top = 4.dp),
+                    )
                 }
             }
+            HomeTabBar(
+                selected = tab,
+                onSelect = onSelectTab,
+                translucent = true,
+                modifier = Modifier
+                    .padding(horizontal = 14.dp)
+                    .padding(top = 6.dp, bottom = 10.dp),
+            )
         }
     }
 }

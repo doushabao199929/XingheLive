@@ -34,6 +34,17 @@ import com.xinghe.livetv.data.Channel
 import com.xinghe.livetv.data.ChannelRepository
 import com.xinghe.livetv.data.M3UParser
 import com.xinghe.livetv.data.TranslateLanguage
+import com.xinghe.livetv.data.vod.HomeTab
+import com.xinghe.livetv.data.vod.LocalVideoRepository
+import com.xinghe.livetv.data.vod.NasBrowserFactory
+import com.xinghe.livetv.data.vod.NasEntry
+import com.xinghe.livetv.data.vod.NasErrors
+import com.xinghe.livetv.data.vod.NasProtocol
+import com.xinghe.livetv.data.vod.NasServer
+import com.xinghe.livetv.data.vod.VodItem
+import com.xinghe.livetv.data.vod.VodRepository
+import com.xinghe.livetv.data.vod.VodRules
+import com.xinghe.livetv.data.vod.VodSource
 import com.xinghe.livetv.translate.LiveTranslateController
 import com.xinghe.livetv.translate.TranslateState
 import com.xinghe.livetv.ui.theme.XingheThemes
@@ -92,6 +103,16 @@ data class LiveUiState(
     /** 当前界面主题 id（见 XingheThemes）。 */
     val themeId: String = XingheThemes.default.id,
     val cast: CastUiState = CastUiState(),
+    /** 点播（本地 / NAS 视频）播放状态，与直播状态分开。 */
+    val vod: VodState = VodState(),
+    /** 本地视频页状态。 */
+    val local: LocalUiState = LocalUiState(),
+    /** NAS 页面状态。 */
+    val nas: NasUiState = NasUiState(),
+    /** 当前所在栏目：直播 / 本地视频 / NAS 影视。 */
+    val tab: HomeTab = HomeTab.LIVE,
+    /** 自动连播下一集：默认关闭，播完当前视频即停止；由本地 / NAS 页面上的开关控制并持久化。 */
+    val autoPlayNext: Boolean = false,
 ) {
     val currentChannel: Channel?
         get() = channels.firstOrNull { it.id == currentChannelId }
@@ -126,6 +147,14 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     private var scanJob: Job? = null
     private var castJob: Job? = null
 
+    // ── 点播：本地视频与 NAS 影视 ──
+    private val vodRepository = VodRepository(app)
+    private val localVideoRepository = LocalVideoRepository(app)
+    private var nasBrowseJob: Job? = null
+    private var localScanJob: Job? = null
+    /** NAS 浏览请求序号：快速切换目录时丢弃过期响应。 */
+    private var nasRequestSeq = 0L
+
     private val httpDataSourceFactory = DefaultHttpDataSource.Factory()
         .setUserAgent(ChannelRepository.USER_AGENT)
         .setConnectTimeoutMs(15_000)
@@ -137,10 +166,18 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            _state.update { it.copy(playing = isPlaying) }
+            if (vodController.isActive()) {
+                vodController.onIsPlayingChanged(isPlaying)
+            } else {
+                _state.update { it.copy(playing = isPlaying) }
+            }
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            if (vodController.isActive()) {
+                vodController.onPlaybackStateChanged(playbackState)
+                return
+            }
             if (playbackState == Player.STATE_READY) {
                 if (readySinceAt == 0L) readySinceAt = SystemClock.elapsedRealtime()
                 _state.update { it.copy(buffering = false, error = null) }
@@ -152,6 +189,10 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            if (vodController.isActive()) {
+                vodController.onPlayerError(error)
+                return
+            }
             val channel = _state.value.currentChannel
             if (channel != null && kindOf(channel) == SourceKind.OTHER && !fallbackToProgressive &&
                 isParsingError(error.errorCode)
@@ -206,19 +247,42 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         addListener(playerListener)
     }
 
+    /**
+     * 点播控制器：与直播共用同一个 ExoPlayer。
+     * playerListener 按「是否处于点播」分发事件：点播时只更新 LiveUiState.vod，不污染直播的频道状态。
+     */
+    private val vodController = VodPlaybackController(
+        app = app,
+        player = player,
+        repo = vodRepository,
+        scope = viewModelScope,
+        serverLookup = { id -> _state.value.nas.servers.firstOrNull { it.id == id } },
+        isAutoPlayNextEnabled = { _state.value.autoPlayNext },
+        onState = { v -> _state.update { it.copy(vod = v) } },
+    )
+
     init {
         val all = BuiltInChannels.list + customChannels
+        val hasMediaPermission = localVideoRepository.hasMediaPermission()
         _state.value = LiveUiState(
             channels = all,
             favorites = repo.loadFavorites(),
             aspectMode = repo.loadAspectMode(),
             themeId = XingheThemes.byId(repo.loadThemeId()).id,
+            local = LocalUiState(
+                manual = vodRepository.loadLocalFiles(),
+                hasPermission = hasMediaPermission,
+            ),
+            nas = NasUiState(servers = vodRepository.loadServers()),
+            autoPlayNext = vodRepository.loadAutoPlayNext(),
         )
         // 恢复上次观看的频道并自动播放。
         val last = all.firstOrNull { it.id == repo.loadLastChannelId() }
         if (last != null) {
             playChannel(last)
         }
+        // 已有媒体库权限时自动扫描本机视频（不主动弹权限请求）。
+        if (hasMediaPermission) refreshLocalMedia()
     }
 
     // ───────────────────────── 播放控制 ─────────────────────────
@@ -235,6 +299,8 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             }
             return
         }
+        // 之前可能在播放本地 / NAS 点播视频：先退出点播（保存进度、恢复直播的默认播放设置与循环模式）。
+        if (vodController.isActive()) vodController.exit()
         fallbackToProgressive = false
         mainHandler.removeCallbacks(autoRetryRunnable)
         pendingAutoRetryChannelId = null
@@ -390,6 +456,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     /** 应用退到后台且未进入画中画时调用：暂停播放并暂停实时翻译的语音识别。 */
     fun onAppBackground() {
         translateController.onAppBackground()
+        vodController.onAppBackground()
         if (player.playWhenReady) {
             player.playWhenReady = false
         }
@@ -614,6 +681,358 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         return "投屏失败：$reason"
     }
 
+    // ───────────────────────── 点播：本地视频与 NAS 影视 ─────────────────────────
+
+    /** 切换栏目：只切换下方浏览区域，不打断当前播放。 */
+    fun setTab(tab: HomeTab) {
+        if (_state.value.tab == tab) return
+        _state.update { it.copy(tab = tab) }
+        // 进入本地视频页时刷新媒体库（已授权时），以便看到新拍摄 / 下载的视频
+        if (tab == HomeTab.LOCAL) refreshLocalMedia()
+    }
+
+    /**
+     * 开始播放点播队列中的视频。
+     * 若正在 DLNA 投屏则先停止电视端播放；若正在直播则停止直播并取消自动重连；
+     * 若开启了实时翻译则先关闭（实时翻译只用于直播）。
+     */
+    private fun startVod(queue: List<VodItem>, index: Int) {
+        stopCastingForVod()
+        mainHandler.removeCallbacks(autoRetryRunnable)
+        pendingAutoRetryChannelId = null
+        autoRetryCount = 0
+        readySinceAt = 0L
+        if (_state.value.translate.enabled) translateController.stop()
+        // 直播状态清零：点播期间直播的 playing / buffering / error 均不再生效
+        _state.update { it.copy(playing = false, buffering = false, error = null) }
+        vodController.play(queue, index)
+    }
+
+    /** 点播开始前停止投屏（不调用 stopCast：它会重新启动直播）。 */
+    private fun stopCastingForVod() {
+        val cast = _state.value.cast
+        val oldDevice = cast.activeDevice
+        val connecting = cast.connectingDeviceId?.let { id -> cast.devices.firstOrNull { it.id == id } }
+        if (oldDevice == null && connecting == null && cast.connectingDeviceId == null && !cast.casting) return
+        castJob?.cancel()
+        castJob = null
+        _state.update {
+            it.copy(
+                cast = it.cast.copy(
+                    connectingDeviceId = null,
+                    activeDevice = null,
+                    casting = false,
+                    castPlaying = false,
+                    error = null,
+                    notice = "已停止投屏，改为本机播放",
+                )
+            )
+        }
+        val toStop = listOfNotNull(oldDevice, connecting).distinctBy { it.id }
+        if (toStop.isNotEmpty()) {
+            viewModelScope.launch(Dispatchers.IO) {
+                for (d in toStop) runCatching { DlnaClient(d).stopAndDetach() }
+            }
+        }
+    }
+
+    fun toggleVodPlayPause() = vodController.toggle()
+    fun vodNext() = vodController.next()
+    fun vodPrev() = vodController.prev()
+    fun vodSeekTo(positionMs: Long) = vodController.seekTo(positionMs)
+    fun vodCycleSpeed() = vodController.cycleSpeed()
+    fun vodRetry() = vodController.retry()
+    fun consumeVodNotice() = vodController.consumeNotice()
+
+    /**
+     * 开关「自动连播下一集」（默认关闭）：关闭时视频播完即停在结尾，不会自动播放列表里的下一个；
+     * 开启后播完当前视频自动播放队列中的下一集。选择会保存，下次打开应用仍然生效。
+     */
+    fun setAutoPlayNext(enabled: Boolean) {
+        if (_state.value.autoPlayNext == enabled) return
+        vodRepository.saveAutoPlayNext(enabled)
+        _state.update { it.copy(autoPlayNext = enabled) }
+    }
+
+    // ── 本地视频 ──
+
+    /** 重新扫描系统媒体库（无权限时只更新权限状态，不弹窗）。 */
+    fun refreshLocalMedia() {
+        val permitted = localVideoRepository.hasMediaPermission()
+        if (!permitted) {
+            localScanJob?.cancel()
+            _state.update { it.copy(local = it.local.copy(hasPermission = false, media = emptyList(), scanning = false)) }
+            return
+        }
+        _state.update { it.copy(local = it.local.copy(hasPermission = true, scanning = true)) }
+        localScanJob?.cancel()
+        localScanJob = viewModelScope.launch {
+            val list = withContext(Dispatchers.IO) { localVideoRepository.queryMediaStore() }
+            _state.update {
+                it.copy(local = it.local.copy(media = list, hasPermission = true, scanning = false))
+            }
+        }
+    }
+
+    /** 媒体库读取权限请求结果回调。 */
+    fun onMediaPermissionResult(granted: Boolean) {
+        if (granted) {
+            refreshLocalMedia()
+        } else {
+            _state.update {
+                it.copy(
+                    local = it.local.copy(
+                        hasPermission = false,
+                        media = emptyList(),
+                        scanning = false,
+                        notice = "未获得媒体库权限；仍可点击「添加视频」通过文件选择器选择单个视频",
+                    )
+                )
+            }
+        }
+    }
+
+    /** 处理系统文件选择器（可多选）返回的 Uri：申请持久读权限并加入「已添加的视频」。 */
+    fun addLocalDocuments(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        viewModelScope.launch {
+            val (imported, failed) = withContext(Dispatchers.IO) {
+                val ok = ArrayList<VodItem>()
+                var fail = 0
+                for (u in uris) {
+                    val item = runCatching { localVideoRepository.importDocument(u) }.getOrNull()
+                    if (item != null) ok.add(item) else fail++
+                }
+                ok to fail
+            }
+            if (imported.isEmpty()) {
+                _state.update { it.copy(local = it.local.copy(notice = "没有可添加的视频（所选文件不是视频或无法读取）")) }
+                return@launch
+            }
+            val existing = _state.value.local.manual
+            val seen = existing.mapTo(HashSet()) { it.uri }
+            val newOnes = imported.filter { seen.add(it.uri) }
+            if (newOnes.isEmpty()) {
+                _state.update { it.copy(local = it.local.copy(notice = "所选视频已在「已添加的视频」列表中")) }
+                return@launch
+            }
+            val merged = newOnes + existing
+            vodRepository.saveLocalFiles(merged)
+            val msg = buildString {
+                append("已添加 ${newOnes.size} 个视频")
+                if (failed > 0) append("，$failed 个文件无法读取")
+            }
+            _state.update { it.copy(local = it.local.copy(manual = merged, notice = msg)) }
+        }
+    }
+
+    /** 从「已添加的视频」移除（只影响列表与读取授权，不会删除手机里的文件）。 */
+    fun removeLocalDocument(item: VodItem) {
+        val manual = _state.value.local.manual
+        if (manual.none { it.uri == item.uri }) return
+        val remaining = manual.filterNot { it.uri == item.uri }
+        vodRepository.saveLocalFiles(remaining)
+        _state.update { it.copy(local = it.local.copy(manual = remaining, notice = "已从列表移除「${item.title}」")) }
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { localVideoRepository.releasePersistable(Uri.parse(item.uri)) }
+        }
+    }
+
+    /** 播放本地视频：播放队列 = 当前本地列表（手动添加的在前 + 媒体库视频）。 */
+    fun playLocalVideo(item: VodItem) {
+        val queue = _state.value.local.all
+        val index = queue.indexOfFirst { it.uri == item.uri }
+        if (queue.isEmpty() || index < 0) {
+            startVod(listOf(item), 0)
+        } else {
+            startVod(queue, index)
+        }
+    }
+
+    fun consumeLocalNotice() {
+        _state.update { it.copy(local = it.local.copy(notice = null)) }
+    }
+
+    // ── NAS 影视 ──
+
+    fun consumeNasNotice() {
+        _state.update { it.copy(nas = it.nas.copy(notice = null)) }
+    }
+
+    /** 打开一台 NAS：进入它的起始目录并异步加载。 */
+    fun openNasServer(serverId: String) {
+        val server = _state.value.nas.servers.firstOrNull { it.id == serverId } ?: return
+        nasBrowse(server, server.initialPath)
+    }
+
+    /** 刷新当前 NAS 目录。 */
+    fun refreshNas() {
+        val nas = _state.value.nas
+        val server = nas.servers.firstOrNull { it.id == nas.browsingServerId } ?: return
+        nasBrowse(server, nas.currentPath.ifBlank { server.initialPath })
+    }
+
+    /** 返回上一级目录；已在起始目录时回到服务器列表。返回 true 表示已处理。 */
+    fun nasGoBack(): Boolean {
+        val nas = _state.value.nas
+        if (!nas.browsing) return false
+        if (nas.atRoot) {
+            exitNasBrowse()
+            return true
+        }
+        val server = nas.servers.firstOrNull { it.id == nas.browsingServerId }
+        if (server == null) {
+            exitNasBrowse()
+            return true
+        }
+        val parent = VodRules.parentPath(nas.currentPath)
+        val target = if (parent.length < nas.rootPath.length) nas.rootPath else parent
+        nasBrowse(server, target)
+        return true
+    }
+
+    /** 从目录浏览返回服务器列表。 */
+    fun exitNasBrowse() {
+        nasBrowseJob?.cancel()
+        nasRequestSeq++
+        _state.update {
+            it.copy(
+                nas = it.nas.copy(
+                    browsingServerId = null,
+                    browsingServerName = "",
+                    rootPath = "/",
+                    currentPath = "",
+                    entries = emptyList(),
+                    loading = false,
+                    error = null,
+                )
+            )
+        }
+    }
+
+    private fun nasBrowse(server: NasServer, path: String) {
+        nasBrowseJob?.cancel()
+        val seq = ++nasRequestSeq
+        val root = server.initialPath
+        _state.update {
+            it.copy(
+                nas = it.nas.copy(
+                    browsingServerId = server.id,
+                    browsingServerName = server.name,
+                    rootPath = root,
+                    currentPath = path,
+                    entries = emptyList(),
+                    loading = true,
+                    error = null,
+                )
+            )
+        }
+        nasBrowseJob = viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { NasBrowserFactory.create(server).list(path) }
+            }
+            if (seq != nasRequestSeq) return@launch
+            result.fold(
+                onSuccess = { entries ->
+                    _state.update { it.copy(nas = it.nas.copy(entries = entries, loading = false, error = null)) }
+                },
+                onFailure = { e ->
+                    if (e is CancellationException) throw e
+                    _state.update {
+                        it.copy(nas = it.nas.copy(entries = emptyList(), loading = false, error = NasErrors.describe(e, server)))
+                    }
+                },
+            )
+        }
+    }
+
+    /**
+     * 测试连接（真实列出起始目录）→ 成功后才保存服务器。
+     * 成功返回 null，失败返回中文错误说明。
+     */
+    suspend fun addNasServer(server: NasServer): String? {
+        val result = withContext(Dispatchers.IO) {
+            runCatching { NasBrowserFactory.create(server).list(server.initialPath) }
+        }
+        val failure = result.exceptionOrNull()
+        if (failure != null) return NasErrors.describe(failure, server)
+        val servers = _state.value.nas.servers + server
+        vodRepository.saveServers(servers)
+        _state.update {
+            it.copy(nas = it.nas.copy(servers = servers, notice = "已添加「${server.name}」，点击即可浏览"))
+        }
+        return null
+    }
+
+    /** 删除 NAS 服务器配置；若正在播放该服务器上的视频，则停止点播并恢复直播。 */
+    fun removeNasServer(serverId: String) {
+        val nas = _state.value.nas
+        val target = nas.servers.firstOrNull { it.id == serverId } ?: return
+        val remaining = nas.servers.filterNot { it.id == serverId }
+        vodRepository.saveServers(remaining)
+        var newNas = nas.copy(servers = remaining, notice = "已删除「${target.name}」")
+        if (nas.browsingServerId == serverId) {
+            nasBrowseJob?.cancel()
+            nasRequestSeq++
+            newNas = newNas.copy(
+                browsingServerId = null,
+                browsingServerName = "",
+                rootPath = "/",
+                currentPath = "",
+                entries = emptyList(),
+                loading = false,
+                error = null,
+            )
+        }
+        _state.update { it.copy(nas = newNas) }
+        val vod = _state.value.vod
+        if (vod.active && vod.current?.nasServerId == serverId) {
+            val channel = _state.value.currentChannel
+            if (channel != null) playChannel(channel) else vodController.exit()
+        }
+    }
+
+    /** 播放 NAS 当前目录中的某个视频：播放队列 = 当前目录下的全部视频（按列表顺序）。 */
+    fun playNasEntry(entry: NasEntry) {
+        val nas = _state.value.nas
+        val server = nas.servers.firstOrNull { it.id == nas.browsingServerId } ?: return
+        if (entry.isDirectory || !VodRules.isVideoFile(entry.name)) return
+        val videos = nas.entries.filter { !it.isDirectory && VodRules.isVideoFile(it.name) }
+        val index = videos.indexOfFirst { it.path == entry.path }
+        if (index < 0) return
+        val queue = videos.map { toVodItem(server, it, nas.currentPath) }
+        startVod(queue, index)
+    }
+
+    /** 点击 NAS 目录中的一项：文件夹进入浏览，视频开始播放。 */
+    fun openNasEntry(entry: NasEntry) {
+        if (entry.isDirectory) {
+            val nas = _state.value.nas
+            val server = nas.servers.firstOrNull { it.id == nas.browsingServerId } ?: return
+            nasBrowse(server, entry.path)
+        } else {
+            playNasEntry(entry)
+        }
+    }
+
+    private fun toVodItem(server: NasServer, entry: NasEntry, currentDir: String): VodItem {
+        val uri = when (server.protocol) {
+            NasProtocol.SMB -> VodRules.smbUri(server, entry.path)
+            NasProtocol.WEBDAV -> VodRules.webDavUrl(server, entry.path)
+        }
+        return VodItem(
+            id = "nas:${server.id}:${entry.path}",
+            title = entry.name,
+            uri = uri,
+            source = VodSource.NAS,
+            sizeBytes = entry.sizeBytes,
+            durationMs = -1L,
+            location = "${server.name} · $currentDir",
+            nasServerId = server.id,
+            nasPath = entry.path,
+        )
+    }
+
     // ───────────────────────── 实时翻译 ─────────────────────────
 
     /** 应用回到前台时调用：若实时翻译仍处于开启状态则恢复语音识别。 */
@@ -665,9 +1084,13 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         val favs = _state.value.favorites - id
         repo.saveFavorites(favs)
         val wasCurrent = _state.value.currentChannelId == id
+        // 正在播放点播视频时删掉“上次的直播频道”不应打断点播（播放器正被点播占用）
+        val stopLivePlayback = wasCurrent && !vodController.isActive()
         if (wasCurrent) {
-            player.stop()
-            player.clearMediaItems()
+            if (stopLivePlayback) {
+                player.stop()
+                player.clearMediaItems()
+            }
             repo.saveLastChannelId(null)
         }
         _state.update { s ->
@@ -675,9 +1098,9 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
                 channels = BuiltInChannels.list + customChannels,
                 favorites = favs,
                 currentChannelId = if (wasCurrent) null else s.currentChannelId,
-                playing = if (wasCurrent) false else s.playing,
-                buffering = if (wasCurrent) false else s.buffering,
-                error = if (wasCurrent) null else s.error,
+                playing = if (stopLivePlayback) false else s.playing,
+                buffering = if (stopLivePlayback) false else s.buffering,
+                error = if (stopLivePlayback) null else s.error,
             )
         }
     }
@@ -830,6 +1253,9 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         mainHandler.removeCallbacks(autoRetryRunnable)
         scanJob?.cancel()
         castJob?.cancel()
+        nasBrowseJob?.cancel()
+        localScanJob?.cancel()
+        vodController.release()
         translateController.release()
         player.removeListener(playerListener)
         player.release()

@@ -92,7 +92,8 @@ class MainActivity : ComponentActivity() {
         if (isInPip) return
         if (!packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return
         val s = vm.state.value
-        if (!s.playing) return
+        // 直播或点播（本地 / NAS 视频）正在播放时都可以进入画中画
+        if (!s.playing && !s.vod.playing) return
         val params = PictureInPictureParams.Builder()
             .setAspectRatio(pipAspectRatio(s.videoWidth, s.videoHeight))
             .build()
@@ -117,7 +118,8 @@ class MainActivity : ComponentActivity() {
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         // 用户按 Home / 切换应用时，如果正在播放则自动进入画中画继续观看。
-        if (!isInPip && vm.state.value.playing) {
+        val cur = vm.state.value
+        if (!isInPip && (cur.playing || cur.vod.playing)) {
             tryEnterPip()
         }
     }
