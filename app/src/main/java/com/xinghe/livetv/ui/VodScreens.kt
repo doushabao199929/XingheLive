@@ -698,7 +698,7 @@ fun NasPane(
                 }
                 item(key = "nas-tip") {
                     Text(
-                        text = "提示：SMB 默认端口 445，WebDAV 常用端口 5005（http）/ 5006（https），以 NAS 上的实际配置为准。",
+                        text = "提示：SMB 默认端口 445，WebDAV 常用端口 5005（http）/ 5006（https），FTP 默认端口 21，以 NAS 上的实际配置为准。",
                         color = TextTertiary,
                         fontSize = 11.sp,
                         lineHeight = 16.sp,
@@ -708,6 +708,7 @@ fun NasPane(
             }
         }
     } else {
+        val browsingServer = state.nas.servers.firstOrNull { it.id == nas.browsingServerId }
         Column(modifier.fillMaxWidth()) {
             NasPathBar(
                 serverName = nas.browsingServerName,
@@ -757,6 +758,7 @@ fun NasPane(
                             state.vod.current?.nasPath == entry.path
                         NasEntryRow(
                             entry = entry,
+                            server = browsingServer,
                             translucent = translucent,
                             isCurrent = isCurrent,
                             isPlaying = isCurrent && state.vod.playing,
@@ -788,7 +790,7 @@ private fun NasIntroCard(translucent: Boolean, onAddServer: () -> Unit) {
             Text("添加你的 NAS 影视库", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "支持 SMB 与 WebDAV 两种协议，直接浏览 NAS 上的文件夹并在线播放视频。\n▸ SMB：Windows 共享、群晖、威联通、飞牛 fnOS、极空间等（SMB2 / SMB3）\n▸ WebDAV：群晖、威联通、飞牛、AList 等开启 WebDAV 服务后使用\n平板与 NAS 需连接在同一局域网；账号密码只保存在本机。",
+                text = "支持 SMB、WebDAV 与 FTP 三种协议，直接浏览 NAS 上的文件夹并在线播放视频。\n▸ SMB：Windows 共享、群晖、威联通、飞牛 fnOS、极空间等（SMB2 / SMB3）\n▸ WebDAV：群晖、威联通、飞牛、AList 等开启 WebDAV 服务后使用\n平板与 NAS 需连接在同一局域网；账号密码只保存在本机。",
                 color = TextSecondary,
                 fontSize = 12.sp,
                 lineHeight = 19.sp,
@@ -909,6 +911,7 @@ private fun NasPathBar(
 @Composable
 private fun NasEntryRow(
     entry: NasEntry,
+    server: NasServer?,
     translucent: Boolean,
     isCurrent: Boolean,
     isPlaying: Boolean,
@@ -929,11 +932,16 @@ private fun NasEntryRow(
             modifier = Modifier.padding(start = 12.dp, end = 10.dp, top = 9.dp, bottom = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            GradientIconBox(
-                icon = if (entry.isDirectory) R.drawable.ic_folder else R.drawable.ic_movie,
-                colors = if (entry.isDirectory) FolderGradient else VideoGradientNas,
-                size = 42,
-            )
+            if (entry.isDirectory) {
+                GradientIconBox(icon = R.drawable.ic_folder, colors = FolderGradient, size = 42)
+            } else {
+                // v1.7.0：NAS / FTP / WebDAV 视频条目自动加载预览缩略图（16:9 小封面，远程抽帧 + 内存/磁盘缓存）
+                NasEntryThumbnail(
+                    server = server,
+                    entry = entry,
+                    modifier = Modifier.width(72.dp).height(42.dp),
+                )
+            }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

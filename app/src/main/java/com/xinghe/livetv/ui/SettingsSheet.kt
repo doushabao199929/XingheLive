@@ -501,9 +501,10 @@ fun SettingsSheet(
                 SettingsActionRow(
                     icon = R.drawable.ic_movie,
                     title = "清除缩略图缓存",
-                    subtitle = "释放本地视频封面占用的内存缓存，再次显示时会重新生成",
+                    subtitle = "释放本地视频与 NAS / FTP 视频预览缩略图的缓存，再次显示时会重新生成",
                     onClick = {
                         VideoThumbnailLoader.clear()
+                        NasThumbnailLoader.clear(context)
                         onNotify("已清除缩略图缓存")
                     },
                 )

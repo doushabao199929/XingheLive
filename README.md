@@ -3,9 +3,33 @@
 一款基于 Kotlin + Jetpack Compose + Media3（ExoPlayer）的安卓电视直播应用，界面与文案均为中文，适配手机竖屏、平板/电视横屏，并支持画中画、国内直播频道、「实时翻译」中文字幕、可切换主题与 DLNA 投屏。v1.3 起新增「本地视频」与「NAS 影视」两大点播栏目：可扫描本机媒体库 / 通过系统文件选择器添加视频（带缩略图封面），也可添加 SMB 或 WebDAV 协议的 NAS 影视库在线浏览、播放；点播支持进度条、倍速、断点续播与可开关的「自动连播下一集」。v1.5.0 新增本地账户登录界面（自定义账户名、密码以 PBKDF2 加盐哈希保存在本机、16 个 Twemoji 可爱内置头像 + 自定义头像）、个人设置、可开关的「进入应用的密码」启动验证，以及重新设计的浅色「薰衣草紫」主题（薰衣草花穗、蝴蝶、星光图案）。v1.4 新增可自定义的「设置」面板与栏目显示开关（直播 / 本地视频 / NAS 影视可各自隐藏或展示），顶栏改为跟随主题、沉浸适配的窄栏。v1.4.1 彻底修复 SMB 中文 / 外接存储共享的子目录路径问题，并在真实飞牛 fnOS NAS 上完成电影目录浏览、起播、进度跳转与重启续播实测。
 
 - 包名：`com.xinghe.livetv`
-- 版本：1.6.0（versionCode 13）
+- 版本：1.7.0（versionCode 14）
 - minSdk 26 / targetSdk 36（Android 16），已按最新 Android 系统编译
-- 安装包：`XingheLive-v1.6.0.apk`（发布密钥签名，与之前版本同签名可覆盖安装）；已随 GitHub 仓库发布在 `releases/XingheLive-v1.6.0.apk`，可直接下载
+- 安装包：`XingheLive-v1.7.0.apk`（发布密钥签名，与之前版本同签名可覆盖安装）；已随 GitHub 仓库发布在 `releases/XingheLive-v1.7.0.apk`，可直接下载
+
+## v1.7.0 更新内容（NAS / FTP 视频自动加载预览缩略图）
+
+1. **自动预览缩略图**：NAS 目录列表（SMB、WebDAV、FTP 三种协议统一走 `NasEntryRow`）中的每个视频文件，出现到列表里就自动加载 16:9 小封面（`NasEntryThumbnail`）；文件夹保持文件夹图标、不生成缩略图；加载中 / 失败 / 暂不支持的编码显示蓝紫渐变 + 小电影图标占位，不影响点击与播放。
+2. **远程抽帧（不下载整片）**：新增 `data/vod/NasVideoMediaDataSource.kt`（Android 10+ `MediaDataSource`）供 `MediaMetadataRetriever` 使用：
+   - SMB：`SmbConnection.resolve` + `SmbRandomAccessFile` 随机 seek 读取；
+   - FTP：`FtpSession` 被动模式，每次从请求位置 `REST`（`setRestartOffset`）重新连接并顺序预读最多 **2MB** 到内存范围缓冲，同一区间内的后续小读取直接命中内存；读完即断开（不等待整文件传完）；
+   - WebDAV：HTTP `Range` GET（带 Basic 鉴权；服务器忽略 Range 返回 200 时跳过前缀）；
+   - 单次抽帧总超时 22 秒，超时/出错时 `readAt` 返回 -1 让抽取尽快失败并回退占位图标。
+3. **抽帧策略与缓存**（`ui/NasThumbnails.kt` / `NasThumbnailLoader`）：
+   - 优先取影片时长 **8% 处的同步关键帧**（避开片头黑场/标志），失败依次退回第 0 秒、50% 处；输出约 320×180 的帧并缩放填充到 72×42dp 的圆角小封面；
+   - **单线程后台队列**（`nas-thumb`）：逐张生成，不与正在播放的 SMB/FTP 连接抢占、不阻塞界面与滚动；可见项逐个进入队列，滚走不影响已排队的任务；
+   - **内存 LRU**（最多 80 张）+ **磁盘缓存** `filesDir/nas_thumbs/<sha1(服务器+协议+路径+大小+修改时间)>.jpg`（JPEG 82%）——重启后再次进入目录直接命中，不再远程抽帧；
+   - 失败的条目记入内存 failed 集合，本次运行不再重复尝试；「设置 → 清除缩略图缓存」现在同时清空本地视频缩略图与 NAS/FTP 缩略图的内存、磁盘缓存和失败标记（下次显示重新生成）。
+4. 顺带更新 NAS 空状态引导文案与端口提示为「支持 SMB、WebDAV 与 FTP 三种协议」「FTP 默认端口 21」。
+5. 版本 1.7.0（versionCode 14），安装包 `releases/XingheLive-v1.7.0.apk`（13,586,162 字节，SHA-256 `fc09893ee624aa439fb38e28064370511372b750452569d35f25fb457dc0c422`），同签名可覆盖安装；单元测试 55 项全部通过。
+
+### v1.7.0 实机验证记录（2026-12-28 22:34–22:37，Xiaomi Pad 6S Pro，Android 16 / SDK 36）
+- 覆盖安装 versionCode 14 后启动：仍为游客模式直接进主界面，数据保留（NAS 影视页显示 FFTP）；进入 FFTP → 外接存储-TOSHIBA MQ04UBB400 → 视频 → 电影。
+- 第一屏 8 项是文件夹（每个电影一个文件夹），继续显示文件夹图标不生成缩略图（预期）；向下滚动到视频文件区：Ready.Player.One 2160p 25.02GB、Rental.Family 2025 2160p 19.05GB、Resident Evil 2026 1080p 5.33GB、Star.Wars.The.Mandalorian.and.Grogu 2160p 23.56GB、the.greatest.hits 2160p 10.69GB、The.Moon.and.Back 2022 2160p 8.03GB、Z犬八公 1080p 6.23GB、三国的星空第一部 2160p 3.17GB —— 缩略图区域先显示蓝紫渐变占位（小电影图标）。
+- 等待后（首次生成 8 张在约 80 秒内全部完成，单线程串行）再次截图：**8 个视频全部出现真实画面预览帧**（包括 4K HEVC 10bit HDR 的几部；logcat 可见 `c2.qti.hevc.decoder extract frame done`，单张 HEVC 解码 binder 事务约 7 秒级）；The.Moon.and.Back 的 8% 位置恰好是暗场，封面呈黑色但为真实帧。
+- 持久缓存验证：`am force-stop` 后重新启动 → 重新进入同一 FTP 目录并滚动到文件区 → **仅等 2.5 秒截图时 8 张缩略图已全部直接显示**（命中 `filesDir/nas_thumbs` 磁盘缓存，无远程抽帧等待）。
+- 未在真机逐项验证：SMB 缩略图（本次验证前为「首次不强制注册」执行过 `pm clear`，SMB 服务器「飞牛影视」未重新添加；SMB 分支使用与 SMB 播放相同的 `SmbConnection/SmbRandomAccessFile` 随机读）；WebDAV 缩略图（NAS 未启用 WebDAV）；「清除缩略图缓存」后重新生成流程为代码走查。
+- 已知限制：仅 Android 10（API 29）+ 支持 `setDataSource(MediaDataSource)`；更早系统只显示占位图标。首次生成较慢（4K HDR 每张约 10 秒，串行队列），之后命中缓存即快；不支持的编码或损坏文件会失败并显示占位图标（本次运行不再重试，清缓存或重启后可重试）；缩略图为真实抽帧，暗场/黑场影片可能得到偏暗封面。
 
 ## v1.6.0 更新内容
 
