@@ -43,6 +43,7 @@ import com.xinghe.livetv.ui.DeleteNasServerDialog
 import com.xinghe.livetv.ui.LandscapeHome
 import com.xinghe.livetv.ui.PlayerStage
 import com.xinghe.livetv.ui.PortraitHome
+import com.xinghe.livetv.ui.SettingsSheet
 import com.xinghe.livetv.ui.ThemePickerDialog
 import com.xinghe.livetv.ui.TranslateDialog
 import com.xinghe.livetv.ui.theme.Ink
@@ -79,6 +80,8 @@ fun LiveApp(vm: LiveViewModel) {
 
     // ── 本地视频与 NAS 影视：文件选择、媒体库权限、添加 NAS 弹层 ──
     var showAddNasSheet by rememberSaveable { mutableStateOf(false) }
+    // 左上角「设置」入口打开的设置面板（外观主题 / 自动连播 / NAS 管理 / 本机媒体 / 关于）
+    var showSettings by rememberSaveable { mutableStateOf(false) }
     var pendingDeleteNasId by rememberSaveable { mutableStateOf<String?>(null) }
     // 系统文件选择器（可多选视频）：返回的 Uri 由 ViewModel 申请持久读权限并读取时长等信息
     val pickLocalVideos = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -214,6 +217,7 @@ fun LiveApp(vm: LiveViewModel) {
                     onRequestMediaPermission = onRequestMediaPermission,
                     onOpenAddNas = onOpenAddNas,
                     onDeleteNasServer = onDeleteNasServer,
+                    onOpenSettings = { showSettings = true },
                 )
 
                 else -> PortraitHome(
@@ -236,6 +240,7 @@ fun LiveApp(vm: LiveViewModel) {
                     onRequestMediaPermission = onRequestMediaPermission,
                     onOpenAddNas = onOpenAddNas,
                     onDeleteNasServer = onDeleteNasServer,
+                    onOpenSettings = { showSettings = true },
                 )
             }
 
@@ -284,6 +289,22 @@ fun LiveApp(vm: LiveViewModel) {
 
             if (showAddNasSheet) {
                 AddNasSheet(vm = vm, onDismiss = { showAddNasSheet = false })
+            }
+
+            if (showSettings) {
+                SettingsSheet(
+                    vm = vm,
+                    state = state,
+                    onDismiss = { showSettings = false },
+                    onOpenNasManager = {
+                        showSettings = false
+                        vm.exitNasBrowse()
+                        vm.setTab(HomeTab.NAS)
+                    },
+                    onNotify = { message ->
+                        scope.launch { snackbarHostState.showSnackbar(message) }
+                    },
+                )
             }
 
             val nasVictim = pendingDeleteNasId?.let { id -> state.nas.servers.firstOrNull { it.id == id } }

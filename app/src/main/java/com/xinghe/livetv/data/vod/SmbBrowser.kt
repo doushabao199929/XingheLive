@@ -13,11 +13,11 @@ import java.util.Properties
  * 一次 SMB 会话：持有一个独立的 jcifs-ng 上下文（连接池）与凭据。
  * 浏览目录、播放文件各用各的会话，用完必须 close() 释放连接。
  */
-class SmbConnection(server: NasServer) : Closeable {
+class SmbConnection(private val server: NasServer) : Closeable {
 
     private val base: BaseContext
     private val ctx: CIFSContext
-    private val shareUrl: String
+    private val rootUrl: String
 
     init {
         val props = Properties().apply {
@@ -34,18 +34,25 @@ class SmbConnection(server: NasServer) : Closeable {
         } else {
             base.withCredentials(NtlmPasswordAuthenticator(server.domain, server.username, server.password))
         }
-        val encodedShare = VodRules.percentEncodeSegment(server.share.trim('/'))
-        shareUrl = "smb://${server.host}:${server.port}/$encodedShare/"
+        // 只保留主机根地址；共享名与路径在 resolve() 里以「父 SmbFile + 原始名称」逐段构造。
+        rootUrl = "smb://${server.host}:${server.port}/"
     }
 
     /**
-     * 解析共享内路径为 SmbFile。逐段用「父目录 + 原始名称」构造，
-     * 因此目录 / 文件名里的中文、空格、#、& 等字符无需手工转义。
+     * 解析共享内路径为 SmbFile。
+     *
+     * 注意：jcifs-ng 2.1.10 的 SmbFile(String url) 不会解码 URL 里的百分号编码——若把中文共享名先
+     * percentEncode 再拼进 URL（如 smb://host/%E6%9D%83%E9%99%90/），服务器会返回
+     * "The network name cannot be found"。因此共享名与后续每一级目录/文件名都改用
+     * 「父 SmbFile + 原始名称」构造，由 jcifs 自己按 SMB URL 规范处理中文、空格、#、& 等字符。
+     * 已在飞牛 fnOS（共享名「权限」）上验证该方式可正常列举目录。
      */
     @Throws(IOException::class)
     fun resolve(path: String): SmbFile {
+        val root = SmbFile(rootUrl, ctx)
+        val shareName = server.share.trim('/')
+        var cur = SmbFile(root, shareName)
         val norm = VodRules.normalizePath(path)
-        var cur = SmbFile(shareUrl, ctx)
         if (norm == "/") return cur
         for (segment in norm.trim('/').split('/')) {
             cur = SmbFile(cur, segment)

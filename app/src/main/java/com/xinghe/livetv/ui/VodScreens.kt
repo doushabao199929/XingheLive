@@ -119,6 +119,7 @@ fun ActionPill(
 /**
  * 栏目切换条：直播 / 本地视频 / NAS 影视。
  * 竖屏位于页面底部，横屏位于右侧面板底部；只切换下方浏览区域，不打断当前播放。
+ * [tabs] 只传入当前可见的栏目（「设置 → 栏目显示」中被隐藏的栏目不会出现）；只剩一个栏目时仍显示该栏目的选中胶囊。
  */
 @Composable
 fun HomeTabBar(
@@ -126,6 +127,7 @@ fun HomeTabBar(
     onSelect: (HomeTab) -> Unit,
     modifier: Modifier = Modifier,
     translucent: Boolean = false,
+    tabs: List<HomeTab> = HomeTab.entries,
 ) {
     val shape = RoundedCornerShape(18.dp)
     val bgAlpha = if (translucent) 0.15f else 1f
@@ -138,7 +140,7 @@ fun HomeTabBar(
             .padding(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        for (tab in HomeTab.entries) {
+        for (tab in tabs) {
             val active = tab == selected
             val icon = when (tab) {
                 HomeTab.LIVE -> R.drawable.ic_tv

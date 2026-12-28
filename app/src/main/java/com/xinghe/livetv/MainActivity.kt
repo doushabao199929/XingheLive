@@ -30,6 +30,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 顶栏颜色跟随主题（inkDeep → inkTop 渐变），状态栏图标随主题明暗切换
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
@@ -61,6 +62,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applySystemBarStyle(lightTheme: Boolean) {
+        // 顶栏颜色跟随主题：浅色主题（如樱花粉）用深色状态栏图标，深色主题用浅色图标。
         if (lightTheme) {
             enableEdgeToEdge(
                 statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),

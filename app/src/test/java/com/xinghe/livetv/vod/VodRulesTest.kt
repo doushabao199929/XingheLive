@@ -1,5 +1,6 @@
 package com.xinghe.livetv.vod
 
+import com.xinghe.livetv.data.vod.HomeTab
 import com.xinghe.livetv.data.vod.NasEntry
 import com.xinghe.livetv.data.vod.NasForm
 import com.xinghe.livetv.data.vod.NasFormResult
@@ -154,6 +155,44 @@ class VodRulesTest {
         assertNull(VodRules.nextIndexOnEnded(index = -1, queueSize = 3, autoPlayNext = true))
         assertNull(VodRules.nextIndexOnEnded(index = 5, queueSize = 3, autoPlayNext = true))
         assertNull(VodRules.nextIndexOnEnded(index = 0, queueSize = 0, autoPlayNext = true))
+    }
+
+    // ───────────── 栏目显示（设置 → 栏目显示）─────────────
+
+    @Test
+    fun tabVisibility_hideAndShowLocalOrNas() {
+        // 隐藏本地视频：直播与 NAS 仍可见；当前就在本地视频时自动切到直播（优先直播）
+        val hideLocal = VodRules.applyTabVisibility(HomeTab.LOCAL, live = true, local = true, nas = true, target = HomeTab.LOCAL, visible = false)!!
+        assertEquals(listOf(HomeTab.LIVE, HomeTab.NAS), hideLocal.first)
+        assertEquals(HomeTab.LIVE, hideLocal.second)
+        // 隐藏 NAS 影视：当前在直播 → 当前栏目不变；可见列表只剩 直播 + 本地视频
+        val hideNas = VodRules.applyTabVisibility(HomeTab.LIVE, live = true, local = true, nas = true, target = HomeTab.NAS, visible = false)!!
+        assertEquals(listOf(HomeTab.LIVE, HomeTab.LOCAL), hideNas.first)
+        assertEquals(HomeTab.LIVE, hideNas.second)
+        // 重新展示被隐藏的 NAS 影视：恢复三项且当前栏目不变
+        val showNas = VodRules.applyTabVisibility(HomeTab.LOCAL, live = true, local = true, nas = false, target = HomeTab.NAS, visible = true)!!
+        assertEquals(listOf(HomeTab.LIVE, HomeTab.LOCAL, HomeTab.NAS), showNas.first)
+        assertEquals(HomeTab.LOCAL, showNas.second)
+    }
+
+    @Test
+    fun tabVisibility_liveDefaultsOnButCanBeHidden_andNeverAllHidden() {
+        // 默认三项全部可见（直播模块默认开启）
+        val initial = VodRules.applyTabVisibility(HomeTab.LIVE, live = true, local = true, nas = true, target = HomeTab.LIVE, visible = true)!!
+        assertEquals(listOf(HomeTab.LIVE, HomeTab.LOCAL, HomeTab.NAS), initial.first)
+        assertEquals(HomeTab.LIVE, initial.second)
+        // 隐藏直播：当前在直播 → 切到本地视频
+        val hideLive = VodRules.applyTabVisibility(HomeTab.LIVE, live = true, local = true, nas = true, target = HomeTab.LIVE, visible = false)!!
+        assertEquals(listOf(HomeTab.LOCAL, HomeTab.NAS), hideLive.first)
+        assertEquals(HomeTab.LOCAL, hideLive.second)
+        // 只剩 NAS 可见时，再隐藏本地视频 → 切到 NAS
+        val onlyNas = VodRules.applyTabVisibility(HomeTab.LOCAL, live = false, local = true, nas = true, target = HomeTab.LOCAL, visible = false)!!
+        assertEquals(listOf(HomeTab.NAS), onlyNas.first)
+        assertEquals(HomeTab.NAS, onlyNas.second)
+        // 只剩一个可见栏目时，试图隐藏它 → 拒绝（返回 null）
+        assertNull(VodRules.applyTabVisibility(HomeTab.NAS, live = false, local = false, nas = true, target = HomeTab.NAS, visible = false))
+        assertNull(VodRules.applyTabVisibility(HomeTab.LIVE, live = true, local = false, nas = false, target = HomeTab.LIVE, visible = false))
+        assertNull(VodRules.applyTabVisibility(HomeTab.LOCAL, live = false, local = true, nas = false, target = HomeTab.LOCAL, visible = false))
     }
 
     // ───────────── 路径处理 ─────────────

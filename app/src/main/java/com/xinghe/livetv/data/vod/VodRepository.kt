@@ -127,6 +127,17 @@ class VodRepository(context: Context) {
         prefs.edit().putBoolean(KEY_AUTO_PLAY_NEXT, enabled).apply()
     }
 
+    // ───────────────────────── 栏目显示偏好 ─────────────────────────
+
+    /** 某个栏目是否展示（直播 / 本地视频 / NAS 影视）；默认全部展示（直播模块默认开启）。 */
+    fun loadTabVisible(tab: HomeTab): Boolean = prefs.getBoolean(tabVisibleKey(tab), true)
+
+    fun saveTabVisible(tab: HomeTab, visible: Boolean) {
+        prefs.edit().putBoolean(tabVisibleKey(tab), visible).apply()
+    }
+
+    private fun tabVisibleKey(tab: HomeTab): String = "tab_visible_${tab.name.lowercase()}_v1"
+
     // ───────────────────────── 续播进度 ─────────────────────────
 
     fun loadProgress(): Map<String, Long> {

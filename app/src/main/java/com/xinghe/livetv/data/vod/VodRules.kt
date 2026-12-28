@@ -90,6 +90,47 @@ object VodRules {
         return if (next < queueSize) next else null
     }
 
+    // ───────────────────────── 栏目显示（设置 → 栏目显示）─────────────────────────
+
+    /**
+     * 计算在「设置 → 栏目显示」中切换某个栏目（显示/隐藏）后的栏目可见列表与当前栏目。
+     * - 直播模块默认开启；本地视频 / NAS 影视可自由隐藏或展示；
+     * - 至少保留一个栏目可见：若本次操作会导致全部栏目都被隐藏，返回 null（拒绝该操作）；
+     * - 若隐藏的正是当前正在浏览的栏目，自动切到下一个可见栏目（优先直播 → 本地视频 → NAS 影视）。
+     *
+     * @return Pair(可见栏目列表（固定顺序）, 切换后的当前栏目)；操作不被允许时为 null。
+     */
+    fun applyTabVisibility(
+        currentTab: HomeTab,
+        live: Boolean,
+        local: Boolean,
+        nas: Boolean,
+        target: HomeTab,
+        visible: Boolean,
+    ): Pair<List<HomeTab>, HomeTab>? {
+        val newLive = if (target == HomeTab.LIVE) visible else live
+        val newLocal = if (target == HomeTab.LOCAL) visible else local
+        val newNas = if (target == HomeTab.NAS) visible else nas
+        val tabs = HomeTab.entries.filter { tab ->
+            when (tab) {
+                HomeTab.LIVE -> newLive
+                HomeTab.LOCAL -> newLocal
+                HomeTab.NAS -> newNas
+            }
+        }
+        if (tabs.isEmpty()) return null
+        val newTab = if (!visible && currentTab == target) {
+            when {
+                newLive -> HomeTab.LIVE
+                newLocal -> HomeTab.LOCAL
+                else -> HomeTab.NAS
+            }
+        } else {
+            currentTab
+        }
+        return tabs to newTab
+    }
+
     // ───────────────────────── 显示格式 ─────────────────────────
 
     /** 毫秒 → "mm:ss" 或 "h:mm:ss"；负数（未知时长）→ "--:--"。 */

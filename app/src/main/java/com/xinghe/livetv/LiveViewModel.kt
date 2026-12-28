@@ -113,9 +113,24 @@ data class LiveUiState(
     val tab: HomeTab = HomeTab.LIVE,
     /** 自动连播下一集：默认关闭，播完当前视频即停止；由本地 / NAS 页面上的开关控制并持久化。 */
     val autoPlayNext: Boolean = false,
+    /** 栏目显示：直播模块默认开启；本地视频、NAS 影视默认展示，可在「设置 → 栏目显示」中隐藏或展示。 */
+    val showLiveTab: Boolean = true,
+    val showLocalTab: Boolean = true,
+    val showNasTab: Boolean = true,
 ) {
     val currentChannel: Channel?
         get() = channels.firstOrNull { it.id == currentChannelId }
+
+    /** 指定栏目当前是否展示在栏目切换条中。 */
+    fun isTabVisible(tab: HomeTab): Boolean = when (tab) {
+        HomeTab.LIVE -> showLiveTab
+        HomeTab.LOCAL -> showLocalTab
+        HomeTab.NAS -> showNasTab
+    }
+
+    /** 当前可见的栏目（固定顺序：直播 → 本地视频 → NAS 影视）。 */
+    val visibleTabs: List<HomeTab>
+        get() = HomeTab.entries.filter { isTabVisible(it) }
 }
 
 @OptIn(UnstableApi::class)
@@ -264,6 +279,11 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     init {
         val all = BuiltInChannels.list + customChannels
         val hasMediaPermission = localVideoRepository.hasMediaPermission()
+        val liveVisible = vodRepository.loadTabVisible(HomeTab.LIVE)
+        val localVisible = vodRepository.loadTabVisible(HomeTab.LOCAL)
+        val nasVisible = vodRepository.loadTabVisible(HomeTab.NAS)
+        // 容错：若读取到三个栏目全被隐藏，强制开启直播模块（直播默认开启）；正常情况下至少保留一个栏目
+        val showLive = if (!liveVisible && !localVisible && !nasVisible) true else liveVisible
         _state.value = LiveUiState(
             channels = all,
             favorites = repo.loadFavorites(),
@@ -275,6 +295,9 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             ),
             nas = NasUiState(servers = vodRepository.loadServers()),
             autoPlayNext = vodRepository.loadAutoPlayNext(),
+            showLiveTab = showLive,
+            showLocalTab = localVisible,
+            showNasTab = nasVisible,
         )
         // 恢复上次观看的频道并自动播放。
         val last = all.firstOrNull { it.id == repo.loadLastChannelId() }
@@ -685,10 +708,45 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     /** 切换栏目：只切换下方浏览区域，不打断当前播放。 */
     fun setTab(tab: HomeTab) {
-        if (_state.value.tab == tab) return
+        val cur = _state.value
+        if (cur.tab == tab || !cur.isTabVisible(tab)) return
         _state.update { it.copy(tab = tab) }
         // 进入本地视频页时刷新媒体库（已授权时），以便看到新拍摄 / 下载的视频
         if (tab == HomeTab.LOCAL) refreshLocalMedia()
+    }
+
+    /**
+     * 显示 / 隐藏栏目（设置 → 栏目显示）：直播模块默认开启，本地视频与 NAS 影视可自由隐藏或展示。
+     * - 至少保留一个栏目可见；若本次操作会隐藏最后一个可见栏目则拒绝并返回 false；
+     * - 隐藏的栏目不再出现在栏目切换条中，也不会被切换过去；正在播放的内容不受影响；
+     * - 若隐藏的正是当前正在浏览的栏目，自动切到下一个可见栏目（优先直播）。
+     * 选择保存在本机，下次启动仍然生效。
+     */
+    fun setTabVisible(tab: HomeTab, visible: Boolean): Boolean {
+        val s = _state.value
+        if (s.isTabVisible(tab) == visible) return true
+        val (tabs, newTab) = VodRules.applyTabVisibility(
+            currentTab = s.tab,
+            live = s.showLiveTab,
+            local = s.showLocalTab,
+            nas = s.showNasTab,
+            target = tab,
+            visible = visible,
+        ) ?: return false
+        val newLive = HomeTab.LIVE in tabs
+        val newLocal = HomeTab.LOCAL in tabs
+        val newNas = HomeTab.NAS in tabs
+        vodRepository.saveTabVisible(tab, visible)
+        _state.update {
+            it.copy(
+                showLiveTab = newLive,
+                showLocalTab = newLocal,
+                showNasTab = newNas,
+                tab = newTab,
+            )
+        }
+        if (newTab == HomeTab.LOCAL && newTab != s.tab) refreshLocalMedia()
+        return true
     }
 
     /**
