@@ -25,6 +25,9 @@ class SmbConnection(private val server: NasServer) : Closeable {
             setProperty("jcifs.smb.client.connTimeout", "12000")
             setProperty("jcifs.smb.client.responseTimeout", "15000")
             setProperty("jcifs.smb.client.soTimeout", "30000")
+            // v1.5.1：加大 SMB2 收发缓冲（默认 64KB），配合 SmbDataSource 的 512KB 预读提升吞吐
+            setProperty("jcifs.smb.client.rcvBufSize", "1048576")
+            setProperty("jcifs.smb.client.sendBufSize", "1048576")
             // 只走 DNS 解析主机名，避免 NetBIOS 广播等待
             setProperty("jcifs.resolveOrder", "DNS")
         }

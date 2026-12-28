@@ -249,7 +249,15 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    val player: ExoPlayer = ExoPlayer.Builder(app).build().apply {
+    // v1.5.1：NAS / 本地视频起播提速——把起播缓冲门槛从默认 2.5 秒降到 0.8 秒（缓冲不足再等 1.2 秒），
+    // 同时保留 15–60 秒的持续缓冲以应对 SMB 网络抖动。
+    val player: ExoPlayer = ExoPlayer.Builder(app)
+        .setLoadControl(
+            androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                .setBufferDurationsMs(15_000, 60_000, 800, 1_200)
+                .build()
+        )
+        .build().apply {
         setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)
