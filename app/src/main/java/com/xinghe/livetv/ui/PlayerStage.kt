@@ -164,7 +164,12 @@ fun PlayerStage(
             val item = vod.current
             if (item != null) {
                 if (!pip && vod.error == null && vod.buffering) {
-                    BufferingIndicator(Modifier.align(Alignment.Center))
+                    // 缓冲状态放在画面右上角第二行（顶部角标下方）：不与中央的上一集 / 播放 / 下一集按钮重叠
+                    BufferingIndicator(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 44.dp, end = 12.dp),
+                    )
                 }
                 if (!pip && vod.error != null) {
                     ErrorOverlay(
@@ -206,7 +211,12 @@ fun PlayerStage(
             }
 
             if (channel != null && state.error == null && state.buffering && !pip && !casting) {
-                BufferingIndicator(Modifier.align(Alignment.Center))
+                // 与点播一致：缓冲状态固定在右上角第二行，避开中央的播放控制按钮
+                BufferingIndicator(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 44.dp, end = 12.dp),
+                )
             }
 
             if (channel != null && state.error != null && !pip && !casting) {
@@ -624,20 +634,22 @@ private fun RoundControl(
 
 @Composable
 private fun BufferingIndicator(modifier: Modifier = Modifier) {
-    Column(
+    // v1.4.1：由「中央竖排大胶囊」改为「右上角横向小胶囊（转圈 14dp + 文字 11sp）」，
+    // 只占顶部右侧一小块区域，不再与画面中央浮出的暂停 / 播放 / 上一集 / 下一集按钮重叠。
+    Row(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.Black.copy(alpha = 0.45f))
-            .padding(horizontal = 18.dp, vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .clip(RoundedCornerShape(50))
+            .background(Color.Black.copy(alpha = 0.62f))
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         CircularProgressIndicator(
-            modifier = Modifier.size(30.dp),
+            modifier = Modifier.size(14.dp),
             color = AccentCyan,
-            strokeWidth = 2.5.dp,
+            strokeWidth = 2.dp,
         )
-        Spacer(Modifier.height(8.dp))
-        Text("正在缓冲…", color = Color.White.copy(alpha = 0.88f), fontSize = 12.sp)
+        Spacer(Modifier.width(6.dp))
+        Text("正在缓冲…", color = Color.White.copy(alpha = 0.92f), fontSize = 11.sp, maxLines = 1)
     }
 }
 

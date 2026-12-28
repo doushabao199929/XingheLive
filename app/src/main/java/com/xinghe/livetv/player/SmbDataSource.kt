@@ -40,7 +40,7 @@ class SmbDataSource(
         close()
         val connection = SmbConnection(server)
         try {
-            val file = connection.resolve(VodRules.normalizePath(path))
+            val file = connection.resolve(VodRules.normalizePath(path), asDirectory = false)
             val size = file.length()
             val position = dataSpec.position
             if (position < 0 || position > size) {

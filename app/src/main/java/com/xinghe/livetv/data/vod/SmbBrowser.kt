@@ -39,23 +39,32 @@ class SmbConnection(private val server: NasServer) : Closeable {
     }
 
     /**
-     * 解析共享内路径为 SmbFile。
+     * 解析共享内路径为 SmbFile（v1.4.1 修复版，已在飞牛 fnOS 真实外接盘共享上验证）。
      *
-     * 注意：jcifs-ng 2.1.10 的 SmbFile(String url) 不会解码 URL 里的百分号编码——若把中文共享名先
-     * percentEncode 再拼进 URL（如 smb://host/%E6%9D%83%E9%99%90/），服务器会返回
-     * "The network name cannot be found"。因此共享名与后续每一级目录/文件名都改用
-     * 「父 SmbFile + 原始名称」构造，由 jcifs 自己按 SMB URL 规范处理中文、空格、#、& 等字符。
-     * 已在飞牛 fnOS（共享名「权限」）上验证该方式可正常列举目录。
+     * jcifs-ng 2.1.10 的两个坑：
+     * 1. `SmbFile(String url)` 不会解码 URL 里的百分号编码——若把中文共享名先 percentEncode 再拼进 URL
+     *    （如 smb://host/%E6%9D%83%E9%99%90/），服务器会返回 "The network name cannot be found"；
+     * 2. `SmbFile(parent, name)` 在 parent 的 URL 不以 "/" 结尾时，会把得到的对象当成「非目录」解析——
+     *    `listFiles()` 虽然能返回条目，但每个子项的 URL 会缺少目录层（例如 .../视频 的子项 URL 变成
+     *    .../生活碎片/，名字前还多出「视频」），继续进入子目录或打开文件都会失败。
+     *
+     * 因此这里统一逐级构造：根 `smb://host:port/` → 共享名`/` → 各级目录`/`；读取文件时最后一段文件名
+     * 不加尾斜杠，其余（共享与目录）一律带尾斜杠。中文、空格等原始名称由 jcifs 自行处理。
+     *
+     * @param asDirectory true 表示 path 是目录（浏览用，末尾目录也带 "/"）；false 表示最后一段是文件。
      */
     @Throws(IOException::class)
-    fun resolve(path: String): SmbFile {
-        val root = SmbFile(rootUrl, ctx)
+    fun resolve(path: String, asDirectory: Boolean = true): SmbFile {
         val shareName = server.share.trim('/')
-        var cur = SmbFile(root, shareName)
         val norm = VodRules.normalizePath(path)
-        if (norm == "/") return cur
-        for (segment in norm.trim('/').split('/')) {
-            cur = SmbFile(cur, segment)
+        val segments = ArrayList<String>()
+        segments.add(shareName)
+        if (norm != "/") segments.addAll(norm.trim('/').split('/'))
+        var cur = SmbFile(rootUrl, ctx)
+        for ((index, segment) in segments.withIndex()) {
+            val isLast = index == segments.lastIndex
+            val child = if (isLast && !asDirectory) segment else "$segment/"
+            cur = SmbFile(cur, child)
         }
         return cur
     }
@@ -72,12 +81,13 @@ class SmbBrowser(private val server: NasServer) : NasBrowser {
     override fun list(path: String): List<NasEntry> {
         val norm = VodRules.normalizePath(path)
         SmbConnection(server).use { conn ->
-            val dir = conn.resolve(norm)
+            val dir = conn.resolve(norm, asDirectory = true)
             val files = dir.listFiles() ?: return emptyList()
             val entries = ArrayList<NasEntry>(files.size)
             for (f in files) {
-                val name = runCatching { f.name }.getOrNull() ?: continue
-                if (name == "." || name == "..") continue
+                // jcifs 的 SmbFile.name 对目录带尾斜杠（如 "视频/"），去掉后再展示与拼子路径
+                val name = (runCatching { f.name }.getOrNull() ?: continue).trimEnd('/')
+                if (name.isEmpty() || name == "." || name == "..") continue
                 val isDir = runCatching { f.isDirectory }.getOrDefault(false)
                 val size = if (isDir) -1L else runCatching { f.length() }.getOrDefault(-1L)
                 val modified = runCatching { f.lastModified() }.getOrDefault(0L)
