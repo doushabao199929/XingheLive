@@ -58,9 +58,10 @@ import kotlinx.coroutines.launch
 @Composable
 fun LiveApp(
     vm: LiveViewModel,
-    profile: UserProfile,
+    profile: UserProfile?,
     userRepo: UserRepository,
     onProfileChange: (UserProfile) -> Unit,
+    onCreateAccount: () -> Unit,
     onLogout: () -> Unit,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -319,6 +320,7 @@ fun LiveApp(
                     profile = profile,
                     userRepo = userRepo,
                     onProfileChange = onProfileChange,
+                    onCreateAccount = onCreateAccount,
                     onLogout = onLogout,
                 )
             }

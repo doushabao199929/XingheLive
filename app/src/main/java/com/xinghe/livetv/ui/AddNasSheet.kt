@@ -93,6 +93,7 @@ fun AddNasSheet(
     val canSubmit = !testing && when (protocol) {
         NasProtocol.SMB -> host.isNotBlank() && share.isNotBlank()
         NasProtocol.WEBDAV -> url.isNotBlank()
+        NasProtocol.FTP -> host.isNotBlank()
     }
 
     ModalBottomSheet(
@@ -114,17 +115,23 @@ fun AddNasSheet(
                 Column(Modifier.weight(1f)) {
                     Text("添加 NAS 服务器", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                     Spacer(Modifier.height(2.dp))
-                    Text("支持 SMB 与 WebDAV，保存前会先测试连接", fontSize = 12.sp, color = TextSecondary)
+                    Text("支持 SMB、WebDAV 与 FTP，保存前会先测试连接", fontSize = 12.sp, color = TextSecondary)
                 }
                 IconBtn(R.drawable.ic_close, "关闭", { if (!testing) onDismiss() }, tint = TextSecondary)
             }
             Spacer(Modifier.height(14.dp))
+            // v1.6.0：设置 → 内容与 NAS → FTP 连接 关闭时，不显示 FTP 协议选项
+            val ftpAllowed = vm.state.value.ftpEnabled
             ProtocolTabs(
                 selected = protocol,
+                protocols = if (ftpAllowed) NasProtocol.entries.toList() else listOf(NasProtocol.SMB, NasProtocol.WEBDAV),
                 onSelect = {
                     if (!testing && it != protocol) {
                         protocolName = it.name
                         error = null
+                        // 切换协议时同步默认端口：SMB 445 ↔ FTP 21
+                        if (it == NasProtocol.FTP && port == "445") port = "21"
+                        else if (it != NasProtocol.FTP && port == "21") port = "445"
                     }
                 },
             )
@@ -189,6 +196,43 @@ fun AddNasSheet(
                     onValueChange = { domain = it },
                     label = "域名（可选）",
                     placeholder = "WORKGROUP（没有可留空）",
+                )
+            } else if (protocol == NasProtocol.FTP) {
+                NasField(value = name, onValueChange = { name = it }, label = "显示名称（可选）", placeholder = "例如：飞牛 FTP")
+                Spacer(Modifier.height(10.dp))
+                NasField(
+                    value = host,
+                    onValueChange = { host = it; error = null },
+                    label = "服务器地址 *",
+                    placeholder = "192.168.1.100 或 nas.local",
+                    keyboardType = KeyboardType.Uri,
+                )
+                Spacer(Modifier.height(10.dp))
+                Box(Modifier.width(96.dp)) {
+                    NasField(
+                        value = port,
+                        onValueChange = { port = it.filter { ch -> ch.isDigit() }.take(5); error = null },
+                        label = "端口",
+                        placeholder = "21",
+                        keyboardType = KeyboardType.Number,
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                NasField(
+                    value = basePath,
+                    onValueChange = { basePath = it; error = null },
+                    label = "起始目录（可选）",
+                    placeholder = "/ 或子目录，例如 /视频/电影",
+                )
+                Spacer(Modifier.height(10.dp))
+                NasField(value = username, onValueChange = { username = it; error = null }, label = "用户名", placeholder = "FTP 账号（匿名登录可留空）")
+                Spacer(Modifier.height(10.dp))
+                NasField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = "密码",
+                    placeholder = "输入 FTP 账号的密码",
+                    isPassword = true,
                 )
             } else {
                 NasField(value = name, onValueChange = { name = it }, label = "显示名称（可选）", placeholder = "例如：家里的影音库")
@@ -266,7 +310,7 @@ fun AddNasSheet(
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                text = "说明：SMB 默认端口 445；WebDAV 地址以 http:// 或 https:// 开头（群晖等常见端口为 5005 / 5006，以 NAS 实际配置为准）。" +
+                text = "说明：SMB 默认端口 445；WebDAV 地址以 http:// 或 https:// 开头（群晖等常见端口为 5005 / 5006，以 NAS 实际配置为准）；FTP 默认端口 21（被动模式、UTF-8 文件名；明文传输，建议只在家庭局域网内使用）。" +
                     "账号和密码只保存在本机应用私有存储中，不会上传到任何服务器。",
                 fontSize = 11.sp,
                 color = TextTertiary,
@@ -278,7 +322,11 @@ fun AddNasSheet(
 
 /** SMB / WebDAV 协议切换。 */
 @Composable
-private fun ProtocolTabs(selected: NasProtocol, onSelect: (NasProtocol) -> Unit) {
+private fun ProtocolTabs(
+    selected: NasProtocol,
+    onSelect: (NasProtocol) -> Unit,
+    protocols: List<NasProtocol> = NasProtocol.entries,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -286,7 +334,7 @@ private fun ProtocolTabs(selected: NasProtocol, onSelect: (NasProtocol) -> Unit)
             .background(Surface2)
             .padding(4.dp),
     ) {
-        for (proto in NasProtocol.entries) {
+        for (proto in protocols) {
             val active = proto == selected
             Row(
                 modifier = Modifier

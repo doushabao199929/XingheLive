@@ -314,6 +314,7 @@ object VodRules {
         return when (form.protocol) {
             NasProtocol.SMB -> buildSmbServer(id, form)
             NasProtocol.WEBDAV -> buildWebDavServer(id, form)
+            NasProtocol.FTP -> buildFtpServer(id, form)
         }
     }
 
@@ -356,6 +357,51 @@ object VodRules {
                 username = form.username.trim(),
                 password = form.password,
                 domain = form.domain.trim(),
+            )
+        )
+    }
+
+    /** FTP：host + port(默认 21) + 起始目录 + 账号密码（被动模式）。 */
+    private fun buildFtpServer(id: String, form: NasForm): NasFormResult {
+        var host = form.host.trim()
+        if (host.startsWith("ftp://", ignoreCase = true)) host = host.substring(6)
+        host = host.trimEnd('/')
+        if (host.isEmpty()) return NasFormResult.Error("请填写 FTP 服务器地址（NAS 的 IP 或主机名）")
+        if (host.any { it.isWhitespace() }) return NasFormResult.Error("FTP 服务器地址不能包含空格")
+        if (host.contains('/')) return NasFormResult.Error("FTP 服务器地址只填 IP 或主机名；文件夹请填在「起始目录」")
+        var hostOnly = host
+        var port: Int? = null
+        val colon = host.indexOf(':')
+        if (colon > 0 && host.indexOf(':', colon + 1) < 0) {
+            val p = host.substring(colon + 1).toIntOrNull()
+                ?: return NasFormResult.Error("端口必须是 1–65535 之间的数字（FTP 默认 21）")
+            hostOnly = host.substring(0, colon)
+            port = p
+        }
+        val portText = form.port.trim()
+        if (portText.isNotEmpty()) {
+            val p = portText.toIntOrNull()
+                ?: return NasFormResult.Error("端口必须是 1–65535 之间的数字（FTP 默认 21）")
+            if (port == null) port = p
+        }
+        val finalPort = port ?: 21
+        if (finalPort !in 1..65535) return NasFormResult.Error("端口必须是 1–65535 之间的数字（FTP 默认 21）")
+        val rawBase = form.basePath.trim().replace('\\', '/').ifEmpty { "/" }
+        val base = normalizePath(if (rawBase.startsWith("/")) rawBase else "/$rawBase")
+        val name = form.name.trim().ifEmpty { "FTP · $hostOnly" }.take(40)
+        return NasFormResult.Ok(
+            NasServer(
+                id = id,
+                name = name,
+                protocol = NasProtocol.FTP,
+                host = hostOnly,
+                port = finalPort,
+                share = "",
+                url = "",
+                basePath = base,
+                username = form.username.trim(),
+                password = form.password,
+                domain = "",
             )
         )
     }

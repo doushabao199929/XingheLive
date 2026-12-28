@@ -26,6 +26,7 @@ import com.xinghe.livetv.data.vod.VodRules
 import com.xinghe.livetv.data.vod.VodSource
 import com.xinghe.livetv.data.vod.WebDavProtocol
 import com.xinghe.livetv.player.SmbDataSource
+import com.xinghe.livetv.player.FtpDataSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -384,6 +385,10 @@ class VodPlaybackController(
             return when (s.protocol) {
                 NasProtocol.SMB -> {
                     val factory = DataSource.Factory { SmbDataSource(s, path) }
+                    ProgressiveMediaSource.Factory(factory).createMediaSource(MediaItem.fromUri(Uri.parse(item.uri)))
+                }
+                NasProtocol.FTP -> {
+                    val factory = DataSource.Factory { FtpDataSource(s, path) }
                     ProgressiveMediaSource.Factory(factory).createMediaSource(MediaItem.fromUri(Uri.parse(item.uri)))
                 }
                 NasProtocol.WEBDAV -> {

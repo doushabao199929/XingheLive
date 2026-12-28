@@ -123,6 +123,13 @@ class VodRepository(context: Context) {
     /** 自动连播下一集；默认关闭（播完当前视频即停止，不自动播放下一个）。 */
     fun loadAutoPlayNext(): Boolean = prefs.getBoolean(KEY_AUTO_PLAY_NEXT, false)
 
+    /** v1.6.0：设置中的「FTP 连接」开关，默认开启。 */
+    fun loadFtpEnabled(): Boolean = prefs.getBoolean(KEY_FTP_ENABLED, true)
+
+    fun saveFtpEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_FTP_ENABLED, enabled).apply()
+    }
+
     fun saveAutoPlayNext(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_AUTO_PLAY_NEXT, enabled).apply()
     }
@@ -170,5 +177,6 @@ class VodRepository(context: Context) {
         private const val KEY_LOCAL_FILES = "local_files_v1"
         private const val KEY_PROGRESS = "play_progress_v1"
         private const val KEY_AUTO_PLAY_NEXT = "auto_play_next_v1"
+        private const val KEY_FTP_ENABLED = "ftp_enabled_v1"
     }
 }

@@ -76,9 +76,10 @@ fun SettingsSheet(
     onDismiss: () -> Unit,
     onOpenNasManager: () -> Unit,
     onNotify: (String) -> Unit,
-    profile: UserProfile,
+    profile: UserProfile?,
     userRepo: UserRepository,
     onProfileChange: (UserProfile) -> Unit,
+    onCreateAccount: () -> Unit,
     onLogout: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -139,6 +140,40 @@ fun SettingsSheet(
             }
             Spacer(Modifier.height(16.dp))
 
+            if (profile == null) {
+                // v1.6.0：未设置本地账户（游客模式）——首次进入不强制注册，可随时从这里创建账户与密码
+                SettingsSectionTitle("个人设置")
+                SettingsCard {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(AccentCyan.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(painter = painterResource(R.drawable.ic_tv), contentDescription = null, modifier = Modifier.size(28.dp), tint = AccentCyan)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("尚未设置本地账户", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                "当前可直接使用全部功能；设置账户后可使用头像、昵称、登录密码与「进入应用的密码」启动验证。",
+                                color = TextSecondary,
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp,
+                            )
+                        }
+                    }
+                    SettingsDivider()
+                    SettingsActionRow(icon = R.drawable.ic_settings, title = "设置账户与密码", subtitle = "自行设置账户名、昵称、密码与头像（可随时在个人设置中修改）", onClick = onCreateAccount)
+                }
+                Spacer(Modifier.height(16.dp))
+            } else {
             // ───── 个人设置（v1.5.0）─────
             SettingsSectionTitle("个人设置")
             SettingsCard {
@@ -217,6 +252,8 @@ fun SettingsSheet(
                 }
             }
             Spacer(Modifier.height(16.dp))
+
+            }
 
             // ───── 外观 ─────
             SettingsSectionTitle("外观主题")
@@ -383,6 +420,54 @@ fun SettingsSheet(
             // ───── 内容与 NAS ─────
             SettingsSectionTitle("内容与 NAS")
             SettingsCard {
+                // v1.6.0：FTP 连接开关（关闭后「添加 NAS」隐藏 FTP 选项，并拒绝新增 FTP 服务器）
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(AccentCyan.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_link),
+                            contentDescription = null,
+                            modifier = Modifier.size(19.dp),
+                            tint = AccentCyan,
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("FTP 连接", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = if (state.ftpEnabled) "已开启：添加 NAS 时可选择 FTP 协议（默认端口 21，明文传输，适合家庭局域网）" else "已关闭：添加 NAS 时隐藏 FTP 协议，无法新增 FTP 服务器",
+                            color = TextSecondary,
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Switch(
+                        checked = state.ftpEnabled,
+                        onCheckedChange = { on ->
+                            vm.setFtpEnabled(on)
+                            onNotify(if (on) "已开启「FTP 连接」：添加 NAS 时可以选择 FTP 协议" else "已关闭「FTP 连接」：添加 NAS 时不再显示 FTP 协议")
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = AccentCyan,
+                            checkedBorderColor = AccentCyan,
+                            uncheckedThumbColor = TextSecondary,
+                            uncheckedTrackColor = Surface3,
+                            uncheckedBorderColor = Stroke,
+                        ),
+                    )
+                }
+                SettingsDivider()
                 val servers = state.nas.servers
                 SettingsActionRow(
                     icon = R.drawable.ic_server,
@@ -483,7 +568,7 @@ fun SettingsSheet(
             // ───── v1.5.0 个人设置 / 安全的对话框 ─────
             if (showAvatarPicker) {
                 AvatarPickerDialog(
-                    currentKey = profile.avatarKey,
+                    currentKey = profile?.avatarKey ?: "",
                     onPick = { key ->
                         val p = userRepo.updateAvatar(key)
                         if (p != null) {
@@ -498,7 +583,7 @@ fun SettingsSheet(
                 EditTextDialog(
                     title = "修改昵称",
                     label = "昵称",
-                    initial = profile.displayName,
+                    initial = profile?.displayName ?: "",
                     placeholder = "1–16 个字符",
                     onConfirm = { v ->
                         val name = v.trim()
@@ -522,7 +607,7 @@ fun SettingsSheet(
                 EditTextDialog(
                     title = "修改账户名",
                     label = "账户名",
-                    initial = profile.username,
+                    initial = profile?.username ?: "",
                     placeholder = "2–20 位中文、字母、数字或 _ . -",
                     onConfirm = { v ->
                         val name = v.trim()

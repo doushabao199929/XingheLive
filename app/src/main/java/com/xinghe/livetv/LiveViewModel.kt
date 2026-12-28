@@ -117,6 +117,8 @@ data class LiveUiState(
     val showLiveTab: Boolean = true,
     val showLocalTab: Boolean = true,
     val showNasTab: Boolean = true,
+    /** v1.6.0：设置中的「FTP 连接」开关；开启时添加 NAS 表单才显示 FTP 协议。 */
+    val ftpEnabled: Boolean = true,
 ) {
     val currentChannel: Channel?
         get() = channels.firstOrNull { it.id == currentChannelId }
@@ -303,6 +305,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             ),
             nas = NasUiState(servers = vodRepository.loadServers()),
             autoPlayNext = vodRepository.loadAutoPlayNext(),
+            ftpEnabled = vodRepository.loadFtpEnabled(),
             showLiveTab = showLive,
             showLocalTab = localVisible,
             showNasTab = nasVisible,
@@ -814,6 +817,13 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
      * 开关「自动连播下一集」（默认关闭）：关闭时视频播完即停在结尾，不会自动播放列表里的下一个；
      * 开启后播完当前视频自动播放队列中的下一集。选择会保存，下次打开应用仍然生效。
      */
+    /** v1.6.0：FTP 连接开关（持久化到点播偏好；关闭后添加 NAS 表单隐藏 FTP 协议，并拒绝新增 FTP 服务器）。 */
+    fun setFtpEnabled(enabled: Boolean) {
+        if (_state.value.ftpEnabled == enabled) return
+        vodRepository.saveFtpEnabled(enabled)
+        _state.update { it.copy(ftpEnabled = enabled) }
+    }
+
     fun setAutoPlayNext(enabled: Boolean) {
         if (_state.value.autoPlayNext == enabled) return
         vodRepository.saveAutoPlayNext(enabled)
@@ -1017,6 +1027,9 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
      * 成功返回 null，失败返回中文错误说明。
      */
     suspend fun addNasServer(server: NasServer): String? {
+        if (server.protocol == NasProtocol.FTP && !_state.value.ftpEnabled) {
+            return "FTP 连接已在「设置 → 内容与 NAS → FTP 连接」中关闭，请先开启后再添加 FTP 服务器"
+        }
         val result = withContext(Dispatchers.IO) {
             runCatching { NasBrowserFactory.create(server).list(server.initialPath) }
         }
@@ -1085,6 +1098,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         val uri = when (server.protocol) {
             NasProtocol.SMB -> VodRules.smbUri(server, entry.path)
             NasProtocol.WEBDAV -> VodRules.webDavUrl(server, entry.path)
+            NasProtocol.FTP -> "ftp://${server.host}:${server.port}${entry.path}"
         }
         return VodItem(
             id = "nas:${server.id}:${entry.path}",

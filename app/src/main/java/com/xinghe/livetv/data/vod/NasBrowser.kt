@@ -24,6 +24,7 @@ object NasBrowserFactory {
     fun create(server: NasServer): NasBrowser = when (server.protocol) {
         NasProtocol.SMB -> SmbBrowser(server)
         NasProtocol.WEBDAV -> WebDavBrowser(server)
+        NasProtocol.FTP -> FtpBrowser(server)
     }
 }
 

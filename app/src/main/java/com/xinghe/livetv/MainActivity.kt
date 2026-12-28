@@ -50,25 +50,29 @@ class MainActivity : ComponentActivity() {
             var profile by remember { mutableStateOf(userRepo.loadProfile()) }
             var unlocked by remember {
                 mutableStateOf(
-                    AuthSession.unlocked || (!AuthSession.forceLogin && profile != null && !profile!!.requirePasswordOnLaunch)
+                    AuthSession.unlocked || (!AuthSession.forceLogin && (profile == null || !profile!!.requirePasswordOnLaunch))
                 )
             }
+            // v1.6.0：首次启动不强制注册 —— 没有本地账户时直接进入主界面（游客模式，不访问 vm 以外的任何认证界面）；
+            // 用户可随时在「设置 → 个人设置 → 设置账户与密码」进入创建页（创建页也提供「暂不设置，直接进入」）。
+            var showCreateAccount by remember { mutableStateOf(false) }
             val current = profile
-            if (current == null) {
-                // 首次使用：创建本地账户（自定义账户名 / 密码 / 头像）
-                AuthScreen(
-                    profile = null,
-                    repo = userRepo,
-                    onAuthed = { p -> profile = p; unlocked = true },
-                    onResetAccount = { profile = null },
-                )
-            } else if (!unlocked) {
-                // 已创建账户：登录（或「进入应用的密码」开启时的启动验证弹窗页）
+            if (current != null && !unlocked) {
+                // 已设置账户，且「进入应用的密码」开启 / 刚退出登录：先显示登录验证页
                 AuthScreen(
                     profile = current,
                     repo = userRepo,
                     onAuthed = { p -> profile = p; unlocked = true },
-                    onResetAccount = { profile = null },
+                    onResetAccount = { profile = null; unlocked = true },
+                )
+            } else if (showCreateAccount) {
+                // 从设置入口进入的「创建本地账户」页（非强制，可取消后直接进入主界面）
+                AuthScreen(
+                    profile = null,
+                    repo = userRepo,
+                    onAuthed = { p -> profile = p; unlocked = true; showCreateAccount = false },
+                    onResetAccount = {},
+                    onCancel = { showCreateAccount = false },
                 )
             } else {
                 LiveApp(
@@ -76,6 +80,7 @@ class MainActivity : ComponentActivity() {
                     profile = current,
                     userRepo = userRepo,
                     onProfileChange = { p -> profile = p },
+                    onCreateAccount = { showCreateAccount = true },
                     onLogout = {
                         // 退出登录：回到登录界面；recreate() 会重建 Activity（新 ViewModel，旧播放器 onCleared 释放）
                         AuthSession.unlocked = false

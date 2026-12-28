@@ -13,8 +13,8 @@ android {
         applicationId = "com.xinghe.livetv"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "1.5.1"
+        versionCode = 13
+        versionName = "1.6.0"
         vectorDrawables {
             useSupportLibrary = true
         }
@@ -64,6 +64,8 @@ kotlin {
 }
 
 dependencies {
+    // v1.6.0 FTP 客户端（Apache Commons Net，Apache-2.0）
+    implementation("commons-net:commons-net:3.11.1")
     val composeBom = platform("androidx.compose:compose-bom:2025.06.01")
     implementation(composeBom)
 

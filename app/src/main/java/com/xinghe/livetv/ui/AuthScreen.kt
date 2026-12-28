@@ -317,6 +317,7 @@ fun AuthScreen(
     repo: UserRepository,
     onAuthed: (UserProfile) -> Unit,
     onResetAccount: () -> Unit,
+    onCancel: (() -> Unit)? = null,
 ) {
     val create = profile == null
     val context = LocalContext.current
@@ -359,7 +360,7 @@ fun AuthScreen(
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    if (create) "创建本地账户，开启你的追剧时光" else "欢迎回来，${profile.displayName}",
+                    if (create) "创建本地账户（可选），开启你的追剧时光" else "欢迎回来，${profile.displayName}",
                     color = palette.textSecondary,
                     fontSize = 13.sp,
                 )
@@ -441,6 +442,18 @@ fun AuthScreen(
                         fontSize = 10.5.sp,
                         lineHeight = 15.sp,
                     )
+                    if (create && onCancel != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(palette.surface2)
+                                .clickable(onClick = onCancel)
+                                .padding(horizontal = 18.dp, vertical = 8.dp),
+                        ) {
+                            Text("暂不设置，直接进入（之后可在设置中创建）", color = palette.textSecondary, fontSize = 12.sp)
+                        }
+                    }
                     if (!create) {
                         Spacer(Modifier.height(4.dp))
                         Text(

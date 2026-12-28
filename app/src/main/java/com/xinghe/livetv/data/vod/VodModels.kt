@@ -39,6 +39,7 @@ data class VodItem(
 enum class NasProtocol(val label: String) {
     SMB("SMB"),
     WEBDAV("WebDAV"),
+    FTP("FTP"),
 }
 
 /**
@@ -65,6 +66,7 @@ data class NasServer(
         get() = when (protocol) {
             NasProtocol.SMB -> "smb://$host:$port/$share"
             NasProtocol.WEBDAV -> url
+            NasProtocol.FTP -> "ftp://$host:$port"
         }
 
     /** 打开服务器时的起始目录。 */
