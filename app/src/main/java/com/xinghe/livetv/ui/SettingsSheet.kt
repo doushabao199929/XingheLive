@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -27,9 +28,13 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +49,8 @@ import com.xinghe.livetv.LiveUiState
 import com.xinghe.livetv.LiveViewModel
 import com.xinghe.livetv.R
 import com.xinghe.livetv.data.vod.HomeTab
+import com.xinghe.livetv.data.user.UserProfile
+import com.xinghe.livetv.data.user.UserRepository
 import com.xinghe.livetv.ui.theme.AccentCyan
 import com.xinghe.livetv.ui.theme.AccentGradient
 import com.xinghe.livetv.ui.theme.Stroke
@@ -69,12 +76,21 @@ fun SettingsSheet(
     onDismiss: () -> Unit,
     onOpenNasManager: () -> Unit,
     onNotify: (String) -> Unit,
+    profile: UserProfile,
+    userRepo: UserRepository,
+    onProfileChange: (UserProfile) -> Unit,
+    onLogout: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
+    var showAvatarPicker by remember { mutableStateOf(false) }
+    var showEditNickname by remember { mutableStateOf(false) }
+    var showEditUsername by remember { mutableStateOf(false) }
+    var showChangePassword by remember { mutableStateOf(false) }
+    var showLogoutConfirm by remember { mutableStateOf(false) }
     val versionName = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
-            .getOrNull().orEmpty().ifEmpty { "1.4.0" }
+            .getOrNull().orEmpty().ifEmpty { "1.5.0" }
     }
     val versionCode = remember {
         runCatching {
@@ -120,6 +136,85 @@ fun SettingsSheet(
                     Text("外观主题、播放偏好与 NAS 管理", fontSize = 12.sp, color = TextSecondary)
                 }
                 IconBtn(R.drawable.ic_close, "关闭设置", onDismiss, tint = TextSecondary)
+            }
+            Spacer(Modifier.height(16.dp))
+
+            // ───── 个人设置（v1.5.0）─────
+            SettingsSectionTitle("个人设置")
+            SettingsCard {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    UserAvatar(profile.avatarKey, 56.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(profile.displayName, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(2.dp))
+                        Text("@${profile.username} · 本地账户", color = TextSecondary, fontSize = 11.sp)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(AccentCyan.copy(alpha = 0.14f))
+                            .clickable { showAvatarPicker = true }
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                    ) {
+                        Text("更换头像", color = AccentCyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                SettingsDivider()
+                SettingsActionRow(icon = R.drawable.ic_tv, title = "修改昵称", subtitle = "当前昵称：${profile.displayName}", onClick = { showEditNickname = true })
+                SettingsDivider()
+                SettingsActionRow(icon = R.drawable.ic_server, title = "修改账户名", subtitle = "当前账户名：${profile.username}（2–20 位中文、字母、数字或 _ . -）", onClick = { showEditUsername = true })
+                SettingsDivider()
+                SettingsActionRow(icon = R.drawable.ic_settings, title = "修改登录密码", subtitle = "验证当前密码后设置新密码（PBKDF2 加盐哈希保存在本机）", onClick = { showChangePassword = true })
+                SettingsDivider()
+                SettingsActionRow(icon = R.drawable.ic_close, title = "退出登录", subtitle = "回到登录界面；本机账户、头像、主题、NAS 与播放记录都会保留", onClick = { showLogoutConfirm = true })
+            }
+            Spacer(Modifier.height(16.dp))
+
+            // ───── 安全（v1.5.0）─────
+            SettingsSectionTitle("安全")
+            SettingsCard {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("进入应用的密码", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = if (profile.requirePasswordOnLaunch) {
+                                "已开启：每次打开软件（含重启后）都会显示登录验证界面，需输入登录密码"
+                            } else {
+                                "已关闭：打开软件直接进入主页；可随时在此重新开启"
+                            },
+                            color = TextSecondary,
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Switch(
+                        checked = profile.requirePasswordOnLaunch,
+                        onCheckedChange = { on ->
+                            val p = userRepo.setRequirePasswordOnLaunch(on)
+                            if (p != null) {
+                                onProfileChange(p)
+                                onNotify(if (on) "已开启「进入应用的密码」：下次启动需要输入登录密码" else "已关闭「进入应用的密码」：下次启动直接进入主页")
+                            }
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = AccentCyan,
+                            checkedBorderColor = AccentCyan,
+                            uncheckedThumbColor = TextSecondary,
+                            uncheckedTrackColor = Surface3,
+                            uncheckedBorderColor = Stroke,
+                        ),
+                    )
+                }
             }
             Spacer(Modifier.height(16.dp))
 
@@ -384,6 +479,104 @@ fun SettingsSheet(
                 lineHeight = 16.sp,
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
+
+            // ───── v1.5.0 个人设置 / 安全的对话框 ─────
+            if (showAvatarPicker) {
+                AvatarPickerDialog(
+                    currentKey = profile.avatarKey,
+                    onPick = { key ->
+                        val p = userRepo.updateAvatar(key)
+                        if (p != null) {
+                            onProfileChange(p)
+                            onNotify("头像已更新")
+                        }
+                    },
+                    onDismiss = { showAvatarPicker = false },
+                )
+            }
+            if (showEditNickname) {
+                EditTextDialog(
+                    title = "修改昵称",
+                    label = "昵称",
+                    initial = profile.displayName,
+                    placeholder = "1–16 个字符",
+                    onConfirm = { v ->
+                        val name = v.trim()
+                        when {
+                            name.isEmpty() -> "昵称不能为空"
+                            name.length > 16 -> "昵称最多 16 个字符"
+                            else -> {
+                                val p = userRepo.updateDisplayName(name)
+                                if (p != null) {
+                                    onProfileChange(p)
+                                    onNotify("昵称已更新")
+                                }
+                                null
+                            }
+                        }
+                    },
+                    onDismiss = { showEditNickname = false },
+                )
+            }
+            if (showEditUsername) {
+                EditTextDialog(
+                    title = "修改账户名",
+                    label = "账户名",
+                    initial = profile.username,
+                    placeholder = "2–20 位中文、字母、数字或 _ . -",
+                    onConfirm = { v ->
+                        val name = v.trim()
+                        if (!Regex("^[\\p{L}\\p{N}_.-]{2,20}$").matches(name)) {
+                            "账户名需为 2–20 位中文、字母、数字或 _ . -"
+                        } else {
+                            val p = userRepo.updateUsername(name)
+                            if (p != null) {
+                                onProfileChange(p)
+                                onNotify("账户名已更新")
+                            }
+                            null
+                        }
+                    },
+                    onDismiss = { showEditUsername = false },
+                )
+            }
+            if (showChangePassword) {
+                ChangePasswordDialog(
+                    onConfirm = { old, new ->
+                        if (userRepo.changePassword(old, new)) {
+                            onNotify("登录密码已修改，下次登录请使用新密码")
+                            null
+                        } else {
+                            "当前密码不正确"
+                        }
+                    },
+                    onDismiss = { showChangePassword = false },
+                )
+            }
+            if (showLogoutConfirm) {
+                AlertDialog(
+                    onDismissRequest = { showLogoutConfirm = false },
+                    containerColor = Surface1,
+                    title = { Text("退出登录", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold) },
+                    text = {
+                        Text(
+                            "退出后将回到登录界面，需要输入登录密码才能再次进入；本机保存的账户、头像、主题、NAS 与播放记录都会保留。",
+                            color = TextSecondary,
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp,
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            showLogoutConfirm = false
+                            onLogout()
+                        }) { Text("退出登录", color = AccentCyan, fontWeight = FontWeight.Bold) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showLogoutConfirm = false }) { Text("取消", color = TextSecondary) }
+                    },
+                )
+            }
         }
     }
 }

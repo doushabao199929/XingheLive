@@ -34,6 +34,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xinghe.livetv.data.vod.HomeTab
 import com.xinghe.livetv.data.vod.NasServer
 import com.xinghe.livetv.ui.AddNasSheet
+import com.xinghe.livetv.data.user.UserProfile
+import com.xinghe.livetv.data.user.UserRepository
 import com.xinghe.livetv.ui.AddSourceSheet
 import com.xinghe.livetv.ui.CastDialog
 import com.xinghe.livetv.ui.CATEGORY_ALL
@@ -54,7 +56,13 @@ import kotlinx.coroutines.launch
 
 /** 应用根 Composable：根据全屏 / 画中画 / 横竖屏切换不同形态。 */
 @Composable
-fun LiveApp(vm: LiveViewModel) {
+fun LiveApp(
+    vm: LiveViewModel,
+    profile: UserProfile,
+    userRepo: UserRepository,
+    onProfileChange: (UserProfile) -> Unit,
+    onLogout: () -> Unit,
+) {
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
@@ -64,6 +72,10 @@ fun LiveApp(vm: LiveViewModel) {
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
     }
     val requestPip: () -> Unit = { activity?.tryEnterPip() }
+
+    // v1.5.0：认证通过后才同步系统栏样式与全屏状态（登录页阶段不会创建 vm）
+    LaunchedEffect(state.fullscreen) { activity?.syncFullscreen(state.fullscreen) }
+    LaunchedEffect(state.themeId) { activity?.syncSystemBarStyle(state.themeId) }
 
     var selectedCategory by rememberSaveable { mutableStateOf(CATEGORY_ALL) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -304,6 +316,10 @@ fun LiveApp(vm: LiveViewModel) {
                     onNotify = { message ->
                         scope.launch { snackbarHostState.showSnackbar(message) }
                     },
+                    profile = profile,
+                    userRepo = userRepo,
+                    onProfileChange = onProfileChange,
+                    onLogout = onLogout,
                 )
             }
 

@@ -12,12 +12,19 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.xinghe.livetv.data.user.AuthSession
+import com.xinghe.livetv.data.user.UserRepository
+import com.xinghe.livetv.ui.AuthScreen
 import com.xinghe.livetv.ui.theme.XingheThemes
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -36,29 +43,58 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
 
-        // 全屏状态变化 → 隐藏/显示系统栏 + 横屏/恢复方向
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                vm.state
-                    .map { it.fullscreen }
-                    .distinctUntilChanged()
-                    .collect { fullscreen -> applyFullscreen(fullscreen) }
-            }
-        }
-
-        // 主题变化 → 浅色主题（樱花粉）使用深色系统栏图标，深色主题使用浅色图标
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                vm.state
-                    .map { it.themeId }
-                    .distinctUntilChanged()
-                    .collect { themeId -> applySystemBarStyle(XingheThemes.byId(themeId).isLight) }
-            }
-        }
-
+        // v1.5.0：全屏 / 系统栏样式的同步改到「认证通过后的 Compose 内」（见 LiveApp 与 AuthScreen 的 LaunchedEffect）。
+        // 这样在登录界面之前不会访问 vm（by viewModels() 是惰性创建），未登录时不初始化播放器、不播放直播。
         setContent {
-            LiveApp(vm)
+            val userRepo = remember { UserRepository(applicationContext) }
+            var profile by remember { mutableStateOf(userRepo.loadProfile()) }
+            var unlocked by remember {
+                mutableStateOf(
+                    AuthSession.unlocked || (!AuthSession.forceLogin && profile != null && !profile!!.requirePasswordOnLaunch)
+                )
+            }
+            val current = profile
+            if (current == null) {
+                // 首次使用：创建本地账户（自定义账户名 / 密码 / 头像）
+                AuthScreen(
+                    profile = null,
+                    repo = userRepo,
+                    onAuthed = { p -> profile = p; unlocked = true },
+                    onResetAccount = { profile = null },
+                )
+            } else if (!unlocked) {
+                // 已创建账户：登录（或「进入应用的密码」开启时的启动验证弹窗页）
+                AuthScreen(
+                    profile = current,
+                    repo = userRepo,
+                    onAuthed = { p -> profile = p; unlocked = true },
+                    onResetAccount = { profile = null },
+                )
+            } else {
+                LiveApp(
+                    vm = vm,
+                    profile = current,
+                    userRepo = userRepo,
+                    onProfileChange = { p -> profile = p },
+                    onLogout = {
+                        // 退出登录：回到登录界面；recreate() 会重建 Activity（新 ViewModel，旧播放器 onCleared 释放）
+                        AuthSession.unlocked = false
+                        AuthSession.forceLogin = true
+                        recreate()
+                    },
+                )
+            }
         }
+    }
+
+    /** 认证通过后的 Compose 层按 vm 状态调用：浅色主题（樱花粉 / 薰衣草紫）深色状态栏图标，深色主题浅色图标。 */
+    fun syncSystemBarStyle(themeId: String) {
+        applySystemBarStyle(XingheThemes.byId(themeId).isLight)
+    }
+
+    /** 认证通过后的 Compose 层按 vm 状态调用：全屏隐藏系统栏并横屏，退出全屏恢复。 */
+    fun syncFullscreen(fullscreen: Boolean) {
+        applyFullscreen(fullscreen)
     }
 
     private fun applySystemBarStyle(lightTheme: Boolean) {

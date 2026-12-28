@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.sp
 // ───────────── 可切换主题调色板 ─────────────
 
 /** 主题专属的背景装饰图案类型。 */
-enum class ThemePattern { NONE, SAKURA }
+enum class ThemePattern { NONE, SAKURA, LAVENDER }
 
 /**
  * 一套完整的主题配色。应用内所有品牌色（背景、卡片、文字、强调色、渐变）都从这里读取，
@@ -128,25 +128,28 @@ val MintPalette = XinghePalette(
 )
 
 /** 梦幻紫：星夜紫罗兰。 */
+/** 薰衣草紫：淡紫花田、蝴蝶与星光（v1.5.0 重新设计为浅色可爱主题，与樱花粉同样带满屏图案）。 */
 val VioletPalette = XinghePalette(
     id = "violet",
-    displayName = "梦幻紫",
-    tagline = "星夜紫罗兰 · 梦幻流光",
-    ink = Color(0xFF0E0A1E),
-    inkDeep = Color(0xFF080516),
-    inkTop = Color(0xFF1A1038),
-    surface1 = Color(0xFF17112F),
-    surface2 = Color(0xFF21183F),
-    surface3 = Color(0xFF2D2155),
-    stroke = Color(0xFF3A2A6B),
-    textPrimary = Color(0xFFF5F1FF),
-    textSecondary = Color(0xFFBDB1E3),
-    textTertiary = Color(0xFF867BB3),
-    accentBlue = Color(0xFF8B5CF6),
-    accentCyan = Color(0xFFC4A1FF),
-    liveRed = Color(0xFFFF5E86),
-    gold = Color(0xFFFFD166),
-    onAccent = Color(0xFF170A31),
+    displayName = "薰衣草紫",
+    tagline = "淡紫花田 · 蝴蝶与星光",
+    ink = Color(0xFFF7F2FF),
+    inkDeep = Color(0xFFEEE4FF),
+    inkTop = Color(0xFFE4D5FF),
+    surface1 = Color(0xFFFCFAFF),
+    surface2 = Color(0xFFF3ECFF),
+    surface3 = Color(0xFFE6D8FF),
+    stroke = Color(0xFFC9B3F1),
+    textPrimary = Color(0xFF342152),
+    textSecondary = Color(0xFF6A5394),
+    textTertiary = Color(0xFF8D77B5),
+    accentBlue = Color(0xFF7C4DDB),
+    accentCyan = Color(0xFF9B5CF6),
+    liveRed = Color(0xFFE5487A),
+    gold = Color(0xFFB98A1F),
+    onAccent = Color(0xFFFFFFFF),
+    isLight = true,
+    pattern = ThemePattern.LAVENDER,
 )
 
 /** 蜜桃橙：暖杏蜜桃、日落橘光。 */

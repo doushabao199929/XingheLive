@@ -15,17 +15,21 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.dp
 
 /**
- * 主题背景装饰层：目前只在「樱花粉」主题下绘制猫爪与草莓小图案。
- *
- * 它由 LiveApp 的最底层背景承载（位于所有界面内容之下），因此图案会从页面留白、
+ * 主题背景装饰层：
+ * - 樱花粉：猫爪与草莓小图案；
+ * - 薰衣草紫（v1.5.0）：薰衣草花穗、蝴蝶与星光小图案。
+ * 它由 LiveApp / AuthScreen 的最底层背景承载（位于所有界面内容之下），因此图案会从页面留白、
  * 卡片间隙以及 15% 不透明度的右侧频道面板里透出来；不透明的内容卡片会自然遮住它，
  * 不会影响文字可读性。
  */
 @Composable
 fun ThemePatternLayer(modifier: Modifier = Modifier) {
     val palette = LocalXinghePalette.current
-    if (palette.pattern != ThemePattern.SAKURA) return
-    Canvas(modifier) { drawSakuraPattern() }
+    when (palette.pattern) {
+        ThemePattern.SAKURA -> Canvas(modifier) { drawSakuraPattern() }
+        ThemePattern.LAVENDER -> Canvas(modifier) { drawLavenderPattern() }
+        else -> Unit
+    }
 }
 
 /**
@@ -37,8 +41,110 @@ fun ThemePatternLayer(modifier: Modifier = Modifier) {
  */
 fun Modifier.xinghePanelBackdrop(palette: XinghePalette, veilAlpha: Float): Modifier = drawBehind {
     drawRect(Brush.verticalGradient(listOf(palette.inkTop, palette.ink, palette.ink)))
-    if (palette.pattern == ThemePattern.SAKURA) drawSakuraPattern()
+    when (palette.pattern) {
+        ThemePattern.SAKURA -> drawSakuraPattern()
+        ThemePattern.LAVENDER -> drawLavenderPattern()
+        else -> Unit
+    }
     if (veilAlpha > 0f) drawRect(palette.surface1.copy(alpha = veilAlpha))
+}
+
+// ───────────────────────── 薰衣草紫主题图案（v1.5.0）─────────────────────────
+
+private fun DrawScope.drawLavenderPattern() {
+    val w = size.width
+    val h = size.height
+    if (w <= 0f || h <= 0f) return
+    val colStep = 196.dp.toPx()
+    val rowStep = 186.dp.toPx()
+    val cols = (w / colStep).toInt() + 2
+    val rows = (h / rowStep).toInt() + 2
+    for (row in 0..rows) {
+        for (col in 0..cols) {
+            if ((row * 11 + col * 5) % 8 == 0) continue
+            val seed = (row * 61 + col * 43 + 7) and 0x7fffffff
+            val jitterX = ((seed % 37) - 18) / 18f * 20.dp.toPx()
+            val jitterY = (((seed / 13) % 31) - 15) / 15f * 16.dp.toPx()
+            val x = col * colStep + jitterX + (if (row % 2 == 0) 0f else colStep * 0.44f)
+            val y = row * rowStep + jitterY
+            if (x < -80f || x > w + 80f || y < -80f || y > h + 80f) continue
+            when (seed % 3) {
+                0 -> drawLavenderSprig(x, y, 27.dp.toPx() + (seed % 6).dp.toPx(), ((seed % 23) - 11).toFloat() * 1.7f)
+                1 -> drawLavenderButterfly(x, y, 13.dp.toPx() + (seed % 5).dp.toPx(), ((seed % 19) - 9).toFloat() * 2.4f)
+                else -> drawLavenderTwinkle(x, y, 9.dp.toPx() + (seed % 4).dp.toPx())
+            }
+        }
+    }
+}
+
+/** 一株薰衣草花穗：细茎 + 两片淡绿叶子 + 从下到上渐小的紫色小花。 */
+private fun DrawScope.drawLavenderSprig(cx: Float, cy: Float, len: Float, angle: Float) {
+    val stem = Color(0xFF9CC7A9).copy(alpha = 0.82f)
+    val leaf = Color(0xFFA8D8B4).copy(alpha = 0.80f)
+    val blooms = listOf(
+        Color(0xFFA98AE0), Color(0xFFC3A6F0), Color(0xFF8E6DCF),
+        Color(0xFFD8C2FA), Color(0xFFB79CEB), Color(0xFF9B7EDE),
+    )
+    rotate(degrees = angle, pivot = Offset(cx, cy)) {
+        val top = Offset(cx, cy - len)
+        drawLine(stem, Offset(cx, cy + len * 0.38f), top, strokeWidth = 2.2.dp.toPx(), cap = StrokeCap.Round)
+        // 叶子（左右各一片小椭圆，斜着长）
+        drawOval(
+            color = leaf,
+            topLeft = Offset(cx - 11.dp.toPx(), cy + len * 0.04f),
+            size = Size(9.dp.toPx(), 17.dp.toPx()),
+        )
+        drawOval(
+            color = leaf.copy(alpha = 0.7f),
+            topLeft = Offset(cx + 2.dp.toPx(), cy + len * 0.12f),
+            size = Size(8.dp.toPx(), 15.dp.toPx()),
+        )
+        // 花穗：9 层小椭圆从底部向上逐渐变小、颜色交替
+        val count = 9
+        for (i in 0 until count) {
+            val t = i / (count - 1f)
+            val y = cy + len * 0.22f - t * len * 1.02f
+            val spread = (1f - t) * 8.5.dp.toPx() + 1.dp.toPx()
+            val r = (4.8f - t * 2.6f).dp.toPx()
+            val side = if (i % 2 == 0) 1f else -1f
+            drawOval(
+                color = blooms[i % blooms.size].copy(alpha = 0.88f),
+                topLeft = Offset(cx + side * spread - r, y - r * 1.3f),
+                size = Size(r * 2f, r * 2.8f),
+            )
+            if (i % 3 == 0) {
+                drawOval(
+                    color = blooms[(i + 1) % blooms.size].copy(alpha = 0.82f),
+                    topLeft = Offset(cx - side * spread * 0.8f - r, y - r * 1.3f),
+                    size = Size(r * 2f, r * 2.8f),
+                )
+            }
+        }
+        drawCircle(color = Color(0xFF7E5BC2).copy(alpha = 0.82f), radius = 3.dp.toPx(), center = top)
+    }
+}
+
+/** 一只小蝴蝶：四片淡紫 / 粉紫翅膀 + 身体 + 触角。 */
+private fun DrawScope.drawLavenderButterfly(cx: Float, cy: Float, s: Float, angle: Float) {
+    val wingA = Color(0xFFC9A7F5).copy(alpha = 0.85f)
+    val wingB = Color(0xFFE7CDFA).copy(alpha = 0.85f)
+    rotate(degrees = angle, pivot = Offset(cx, cy)) {
+        drawOval(wingA, topLeft = Offset(cx - s * 1.15f, cy - s * 0.95f), size = Size(s * 1.05f, s * 1.2f))
+        drawOval(wingA, topLeft = Offset(cx + s * 0.10f, cy - s * 0.95f), size = Size(s * 1.05f, s * 1.2f))
+        drawOval(wingB, topLeft = Offset(cx - s * 0.85f, cy + s * 0.05f), size = Size(s * 0.78f, s * 0.82f))
+        drawOval(wingB, topLeft = Offset(cx + s * 0.07f, cy + s * 0.05f), size = Size(s * 0.78f, s * 0.82f))
+        drawLine(wingA, Offset(cx, cy - s * 0.45f), Offset(cx - s * 0.38f, cy - s * 0.95f), strokeWidth = 1.2.dp.toPx(), cap = StrokeCap.Round)
+        drawLine(wingA, Offset(cx, cy - s * 0.45f), Offset(cx + s * 0.38f, cy - s * 0.95f), strokeWidth = 1.2.dp.toPx(), cap = StrokeCap.Round)
+        drawLine(Color(0xFF7E5BC2).copy(alpha = 0.82f), Offset(cx, cy - s * 0.42f), Offset(cx, cy + s * 0.48f), strokeWidth = 1.6.dp.toPx(), cap = StrokeCap.Round)
+    }
+}
+
+/** 一颗十字星光：淡紫十字 + 金色圆心。 */
+private fun DrawScope.drawLavenderTwinkle(cx: Float, cy: Float, r: Float) {
+    val c = Color(0xFFD2BCFA).copy(alpha = 0.88f)
+    drawLine(c, Offset(cx - r, cy), Offset(cx + r, cy), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(c, Offset(cx, cy - r), Offset(cx, cy + r), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+    drawCircle(color = Color(0xFFFFE3A3).copy(alpha = 0.86f), radius = r * 0.24f, center = Offset(cx, cy))
 }
 
 private fun DrawScope.drawSakuraPattern() {
