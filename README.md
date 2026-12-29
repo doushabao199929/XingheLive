@@ -1,11 +1,36 @@
-# 星河直播（XingheLive）
+# 星屿 XingheLive（原名：星河直播）
 
-一款基于 Kotlin + Jetpack Compose + Media3（ExoPlayer）的安卓电视直播应用，界面与文案均为中文，适配手机竖屏、平板/电视横屏，并支持画中画、国内直播频道、「实时翻译」中文字幕、可切换主题与 DLNA 投屏。v1.3 起新增「本地视频」与「NAS 影视」两大点播栏目：可扫描本机媒体库 / 通过系统文件选择器添加视频（带缩略图封面），也可添加 SMB 或 WebDAV 协议的 NAS 影视库在线浏览、播放；点播支持进度条、倍速、断点续播与可开关的「自动连播下一集」。v1.5.0 新增本地账户登录界面（自定义账户名、密码以 PBKDF2 加盐哈希保存在本机、16 个 Twemoji 可爱内置头像 + 自定义头像）、个人设置、可开关的「进入应用的密码」启动验证，以及重新设计的浅色「薰衣草紫」主题（薰衣草花穗、蝴蝶、星光图案）。v1.4 新增可自定义的「设置」面板与栏目显示开关（直播 / 本地视频 / NAS 影视可各自隐藏或展示），顶栏改为跟随主题、沉浸适配的窄栏。v1.4.1 彻底修复 SMB 中文 / 外接存储共享的子目录路径问题，并在真实飞牛 fnOS NAS 上完成电影目录浏览、起播、进度跳转与重启续播实测。
+一款基于 Kotlin + Jetpack Compose + Media3（ExoPlayer）的安卓综合视频应用（直播 / 本地视频 / NAS 影视），界面与文案均为中文，适配手机竖屏、平板/电视横屏，并支持画中画、国内直播频道、「实时翻译」中文字幕、可切换主题与 DLNA 投屏。v1.3 起新增「本地视频」与「NAS 影视」两大点播栏目：可扫描本机媒体库 / 通过系统文件选择器添加视频（带缩略图封面），也可添加 SMB 或 WebDAV 协议的 NAS 影视库在线浏览、播放；点播支持进度条、倍速、断点续播与可开关的「自动连播下一集」。v1.5.0 新增本地账户登录界面（自定义账户名、密码以 PBKDF2 加盐哈希保存在本机、16 个 Twemoji 可爱内置头像 + 自定义头像）、个人设置、可开关的「进入应用的密码」启动验证，以及重新设计的浅色「薰衣草紫」主题（薰衣草花穗、蝴蝶、星光图案）。v1.4 新增可自定义的「设置」面板与栏目显示开关（直播 / 本地视频 / NAS 影视可各自隐藏或展示），顶栏改为跟随主题、沉浸适配的窄栏。v1.4.1 彻底修复 SMB 中文 / 外接存储共享的子目录路径问题，并在真实飞牛 fnOS NAS 上完成电影目录浏览、起播、进度跳转与重启续播实测。
 
 - 包名：`com.xinghe.livetv`
-- 版本：1.7.1（versionCode 15）
+- 名称：**星屿**（原名「星河直播」；包名 `com.xinghe.livetv` 与签名保持不变，GitHub 仓库仍为 `XingheLive`）
+- 版本：1.8.0（versionCode 16）
 - minSdk 26 / targetSdk 36（Android 16），已按最新 Android 系统编译
-- 安装包：`XingheLive-v1.7.1.apk`（发布密钥签名，与之前版本同签名可覆盖安装）；已随 GitHub 仓库发布在 `releases/XingheLive-v1.7.1.apk`，可直接下载
+- 安装包：`XingheLive-v1.8.0.apk`（发布密钥签名，与之前版本同签名可覆盖安装）；已随 GitHub 仓库发布在 `releases/XingheLive-v1.8.0.apk`，可直接下载
+
+## v1.8.0 更新内容（改名「星屿」+ 星河蓝 / 薄荷糖 / 蜜桃橙三套浅色可爱主题）
+
+1. **改名「星屿」**
+   - 应用显示名（`strings.xml` 的 `app_name` → `星屿`，launcher 标签已变为 `星屿`）、顶栏 Logo 旁标题、启动/登录页大标题（「解锁星屿」）、设置→关于的名称、DLNA 投屏默认标题全部改为「星屿」；
+   - **包名 `com.xinghe.livetv` 与签名证书保持不变**（证书 SHA-256 `2f24a0ee…cab3b54d`，与 v1.7.1 完全一致）→ 可直接覆盖安装，本地账户/主题/直播源（104 频道）/FTP 服务器/缩略图缓存全部保留；GitHub 仓库名仍为 `XingheLive`（`releases` 与历史 tag 不受影响）；应用图标（蓝紫渐变播放三角）沿用。
+   - 副标题沿用各栏目原有文案（LIVE TV · 随时随地看直播 / LOCAL VIDEO / NAS MEDIA）。
+2. **三套新主题参照樱花粉、薰衣草紫重做为浅色可爱风**（五套主题现在统一设计语言：浅色渐变背景、深色文字、同色系渐变按钮与胶囊、`isLight = true` 系统栏深色图标、`ThemePatternLayer` 与右侧 15% 面板底板 `xinghePanelBackdrop` 都铺手绘图案）：
+   - **星河蓝（sky，原为墨蓝深色）→ 晴空浅蓝 · 星星与云朵**：ink `#F4F8FF`、inkDeep `#E7F0FF`、inkTop `#D7E6FF`、surface1/2/3 `#FAFCFF/#EEF4FF/#D9E7FF`、stroke `#B3CCF5`、文字 `#1F2C4F/#4A5F8C/#7086AE`、按钮渐变 `#4C8DF6 → #1E9FD8`、onAccent 白色；图案 `ThemePattern.STARRY`：软绵绵的淡蓝小云朵、柔金色五角星、蓝色十字星芒。
+   - **薄荷糖（mint，原为墨绿深色）→ 薄荷奶糖 · 糖果与青柠**：ink `#F2FBF6`、inkDeep `#E3F7EE`、inkTop `#D2F2E3`、surface1/2/3 `#FAFFFC/#E9F9F1/#D1F1E2`、stroke `#A4DCC4`、文字 `#163D30/#3E6E5C/#679585`、按钮渐变 `#1FAE8A → #0E9E8E`、onAccent 白色；图案 `ThemePattern.MINT`：带两侧糖纸的薄荷糖、薄荷叶、透明小气泡。
+   - **蜜桃橙（peach，原为深棕橙）→ 蜜桃奶油 · 桃子与暖阳**：ink `#FFF7F1`、inkDeep `#FFEBDD`、inkTop `#FFDDC9`、surface1/2/3 `#FFFCF9/#FFF1E8/#FFE0CC`、stroke `#F6BC9E`、文字 `#5A2D1A/#8A5238/#B07A5E`、按钮渐变 `#F4773A → #E9536F`、onAccent 白色；图案 `ThemePattern.PEACH`：水蜜桃（两瓣桃+绿叶+中缝）、橙子切片（果瓣放射纹）、五瓣小桃花。
+   - 新增 `ui/theme/ThemePatternGarden.kt`（三组图案的 Canvas 绘制，与 `drawSakuraPattern`/`drawLavenderPattern` 相同的网格间距、确定性抖动与分支节奏）；`ThemePattern` 枚举扩展为 `NONE, SAKURA, LAVENDER, STARRY, MINT, PEACH`；`ThemePatternLayer` / `xinghePanelBackdrop` 分发到新图案；主题选择器（`ThemeDialog`）与设置里的主题 chips 自动读取名称与新 tagline（晴空浅蓝 · 星星与云朵 / 薄荷奶糖 · 糖果与青柠 / 蜜桃奶油 · 桃子与暖阳）。
+   - 三套新主题的 `displayName` 仍为「星河蓝 / 薄荷糖 / 蜜桃橙」、id 仍为 `sky / mint / peach`，旧主题 id 存档兼容；樱花粉（sakura）、薰衣草紫（violet）保持不变。
+3. 版本 1.8.0（versionCode 16），安装包 `releases/XingheLive-v1.8.0.apk`（13,586,154 字节，SHA-256 `8858d1f0fb332b6effa334a417ce81361fc83706f88716ce29a001f21d9c2bfa`），与 v1.7.1 同签名可覆盖安装；单元测试 55 项全部通过。
+
+### v1.8.0 实机验证记录（2026-12-29 20:54–21:02，Xiaomi Pad 6S Pro，Android 16 / SDK 36）
+- 覆盖安装 v1.8.0（成功 `Success`）：`aapt2 dump badging` 确认 `package com.xinghe.livetv versionCode 16 versionName 1.8.0`、`application-label:'星屿'`；`apksigner verify --print-certs` 显示 v1.7.1 与 v1.8.0 的证书 SHA-256 均为 `2f24a0ee1ea564b84935899026a867967368ef9282d0dd7b9b836bc7cad3b54d`（同签名）。
+- 启动后 `uiautomator` 顶部文本为「星屿 | LIVE TV · 随时随地看直播 | 添加源 …」，不再出现「星河直播」；104 个导入的直播频道全部保留（CCTV-1 综合、CCTV-2 财经…），FFTP 等数据未受影响。
+- 顶栏主题按钮打开主题对话框：列出 5 个主题与新 tagline，支持实时预览（「点击即可实时预览，选择会自动保存」）。逐一点选并截图：
+  - **星河蓝**：浅蓝渐变背景、浅蓝卡片、蓝色胶囊与「添加源」渐变按钮；右侧面板后可见淡蓝云朵与金色五角星/星芒；直播 CCTV-1 综合正常播放（截图 `132_v180_theme_sky.png`（选择对话框实时预览）、`133_v180_sky_main.png`）。
+  - **薄荷糖**：薄荷奶绿渐变背景、绿色胶囊与渐变按钮；右侧面板后可见带糖纸的薄荷糖、气泡与薄荷叶；CCTV-1 正常播放（`134_v180_mint_main.png`）。
+  - **蜜桃橙**：蜜桃奶油渐变背景、橙粉渐变胶囊与按钮；右侧面板后可见桃花、水蜜桃与橙子片图案；CCTV-1 正常播放（`135_v180_peach_main.png`）。
+  - 最后切回**樱花粉**（`136_v180_sakura_main.png`），恢复为升级前的主题偏好；验证结束后应用停在「星屿」直播页。
+- 未逐项复测：薰衣草紫（本次未改动其调色板/图案，沿用 v1.5.0 验证）；薄荷糖/蜜桃橙在横屏右侧面板的图案较淡（15% veil 正常叠加），竖屏及登录页/设置面板配色走同一套 palette，未逐一截图。
 
 ## v1.7.1 更新内容（内置频道也允许删除）
 

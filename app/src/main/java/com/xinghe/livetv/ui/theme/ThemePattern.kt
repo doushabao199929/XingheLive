@@ -17,7 +17,8 @@ import androidx.compose.ui.unit.dp
 /**
  * 主题背景装饰层：
  * - 樱花粉：猫爪与草莓小图案；
- * - 薰衣草紫（v1.5.0）：薰衣草花穗、蝴蝶与星光小图案。
+ * - 薰衣草紫（v1.5.0）：薰衣草花穗、蝴蝶与星光小图案；
+ * - 星河蓝 / 薄荷糖 / 蜜桃橙（v1.8.0）：云朵星星 / 薄荷糖叶 / 桃子橙片，见 ThemePatternGarden.kt。
  * 它由 LiveApp / AuthScreen 的最底层背景承载（位于所有界面内容之下），因此图案会从页面留白、
  * 卡片间隙以及 15% 不透明度的右侧频道面板里透出来；不透明的内容卡片会自然遮住它，
  * 不会影响文字可读性。
@@ -28,6 +29,9 @@ fun ThemePatternLayer(modifier: Modifier = Modifier) {
     when (palette.pattern) {
         ThemePattern.SAKURA -> Canvas(modifier) { drawSakuraPattern() }
         ThemePattern.LAVENDER -> Canvas(modifier) { drawLavenderPattern() }
+        ThemePattern.STARRY -> Canvas(modifier) { drawStarryPattern() }
+        ThemePattern.MINT -> Canvas(modifier) { drawMintPattern() }
+        ThemePattern.PEACH -> Canvas(modifier) { drawPeachPattern() }
         else -> Unit
     }
 }
@@ -44,6 +48,9 @@ fun Modifier.xinghePanelBackdrop(palette: XinghePalette, veilAlpha: Float): Modi
     when (palette.pattern) {
         ThemePattern.SAKURA -> drawSakuraPattern()
         ThemePattern.LAVENDER -> drawLavenderPattern()
+        ThemePattern.STARRY -> drawStarryPattern()
+        ThemePattern.MINT -> drawMintPattern()
+        ThemePattern.PEACH -> drawPeachPattern()
         else -> Unit
     }
     if (veilAlpha > 0f) drawRect(palette.surface1.copy(alpha = veilAlpha))

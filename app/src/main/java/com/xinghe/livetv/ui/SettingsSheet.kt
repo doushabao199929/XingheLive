@@ -534,7 +534,7 @@ fun SettingsSheet(
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("星河直播", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text("星屿", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = "版本 v$versionName（$versionCode）· com.xinghe.livetv",
@@ -543,7 +543,7 @@ fun SettingsSheet(
                         )
                         Spacer(Modifier.height(1.dp))
                         Text(
-                            text = "直播 · 本地视频 · NAS 影视（SMB / WebDAV）· 实时翻译",
+                            text = "直播 · 本地视频 · NAS 影视（SMB / WebDAV / FTP）· 实时翻译",
                             color = TextTertiary,
                             fontSize = 11.sp,
                         )

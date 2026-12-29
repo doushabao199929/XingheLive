@@ -356,7 +356,7 @@ fun AuthScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     LogoMark(42.dp)
                     Spacer(Modifier.width(10.dp))
-                    Text("星河直播", color = palette.textPrimary, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                    Text("星屿", color = palette.textPrimary, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
@@ -402,7 +402,7 @@ fun AuthScreen(
                         Text(it, color = palette.liveRed, fontSize = 12.sp)
                     }
                     Spacer(Modifier.height(16.dp))
-                    AuthPrimaryButton(if (create) "创建账户并进入" else "解锁星河直播") {
+                    AuthPrimaryButton(if (create) "创建账户并进入" else "解锁星屿") {
                         if (create) {
                             val u = username.trim()
                             val p = password

@@ -50,7 +50,7 @@ object DlnaProtocol {
      * 很多电视靠其中的 title / class / res URL 来识别并播放。
      */
     fun buildDidlLite(title: String, url: String): String {
-        val safeTitle = escapeXml(title.ifBlank { "星河直播" })
+        val safeTitle = escapeXml(title.ifBlank { "星屿" })
         val safeUrl = escapeXml(url)
         val mime = guessMime(url)
         val upnpClass = if (mime.startsWith("audio/")) "object.item.audioItem" else "object.item.videoItem"

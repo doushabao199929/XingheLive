@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.sp
 // ───────────── 可切换主题调色板 ─────────────
 
 /** 主题专属的背景装饰图案类型。 */
-enum class ThemePattern { NONE, SAKURA, LAVENDER }
+enum class ThemePattern { NONE, SAKURA, LAVENDER, STARRY, MINT, PEACH }
 
 /**
  * 一套完整的主题配色。应用内所有品牌色（背景、卡片、文字、强调色、渐变）都从这里读取，
@@ -51,30 +51,35 @@ data class XinghePalette(
     val onAccent: Color,
     /** 是否为浅色主题（用于决定系统状态栏 / 导航栏图标用深色还是浅色）。 */
     val isLight: Boolean = false,
-    /** 背景装饰图案；目前只有樱花粉主题启用猫爪与草莓图案。 */
+    /** 背景装饰图案：樱花粉（猫爪/草莓）、薰衣草紫（花穗/蝴蝶/星光）、星河蓝（云朵/星星）、薄荷糖（糖果/叶子/气泡）、蜜桃橙（桃子/橙片/桃花）。 */
     val pattern: ThemePattern = ThemePattern.NONE,
 )
 
-/** 星河蓝：应用最初的墨蓝 + 蓝青渐变配色。 */
+/**
+ * 星河蓝（v1.8.0 重新设计为浅色可爱主题）：晴空白蓝 + 星星与云朵。
+ * 与樱花粉 / 薰衣草紫同风格：浅色渐变背景、深色文字、柔和渐变按钮、满屏手绘图案。
+ */
 val SkyPalette = XinghePalette(
     id = "sky",
     displayName = "星河蓝",
-    tagline = "经典墨蓝 · 蓝青流光",
-    ink = Color(0xFF070A12),
-    inkDeep = Color(0xFF04060D),
-    inkTop = Color(0xFF0B1226),
-    surface1 = Color(0xFF0E1526),
-    surface2 = Color(0xFF151E33),
-    surface3 = Color(0xFF1E2A45),
-    stroke = Color(0xFF223050),
-    textPrimary = Color(0xFFF3F6FF),
-    textSecondary = Color(0xFF96A4C2),
-    textTertiary = Color(0xFF63708C),
-    accentBlue = Color(0xFF4D8DFF),
-    accentCyan = Color(0xFF2ED3E8),
-    liveRed = Color(0xFFFF4D5E),
-    gold = Color(0xFFFFC24B),
-    onAccent = Color(0xFF03131C),
+    tagline = "晴空浅蓝 · 星星与云朵",
+    ink = Color(0xFFF4F8FF),
+    inkDeep = Color(0xFFE7F0FF),
+    inkTop = Color(0xFFD7E6FF),
+    surface1 = Color(0xFFFAFCFF),
+    surface2 = Color(0xFFEEF4FF),
+    surface3 = Color(0xFFD9E7FF),
+    stroke = Color(0xFFB3CCF5),
+    textPrimary = Color(0xFF1F2C4F),
+    textSecondary = Color(0xFF4A5F8C),
+    textTertiary = Color(0xFF7086AE),
+    accentBlue = Color(0xFF4C8DF6),
+    accentCyan = Color(0xFF1E9FD8),
+    liveRed = Color(0xFFE5486A),
+    gold = Color(0xFFC28A1A),
+    onAccent = Color(0xFFFFFFFF),
+    isLight = true,
+    pattern = ThemePattern.STARRY,
 )
 
 /**
@@ -105,29 +110,32 @@ val SakuraPalette = XinghePalette(
     pattern = ThemePattern.SAKURA,
 )
 
-/** 薄荷糖：清凉薄荷绿。 */
+/**
+ * 薄荷糖（v1.8.0 重新设计为浅色可爱主题）：薄荷奶绿 + 糖果、叶子与小气泡。
+ */
 val MintPalette = XinghePalette(
     id = "mint",
     displayName = "薄荷糖",
-    tagline = "清凉薄荷 · 青柠气泡",
-    ink = Color(0xFF051712),
-    inkDeep = Color(0xFF030F0C),
-    inkTop = Color(0xFF0A2A20),
-    surface1 = Color(0xFF0B211B),
-    surface2 = Color(0xFF112E26),
-    surface3 = Color(0xFF184035),
-    stroke = Color(0xFF215043),
-    textPrimary = Color(0xFFF1FFF8),
-    textSecondary = Color(0xFFA3D1BE),
-    textTertiary = Color(0xFF6C9C88),
-    accentBlue = Color(0xFF2DD4A8),
-    accentCyan = Color(0xFF86F7C9),
-    liveRed = Color(0xFFFF6B7A),
-    gold = Color(0xFFFFD76E),
-    onAccent = Color(0xFF04261B),
+    tagline = "薄荷奶糖 · 糖果与青柠",
+    ink = Color(0xFFF2FBF6),
+    inkDeep = Color(0xFFE3F7EE),
+    inkTop = Color(0xFFD2F2E3),
+    surface1 = Color(0xFFFAFFFC),
+    surface2 = Color(0xFFE9F9F1),
+    surface3 = Color(0xFFD1F1E2),
+    stroke = Color(0xFFA4DCC4),
+    textPrimary = Color(0xFF163D30),
+    textSecondary = Color(0xFF3E6E5C),
+    textTertiary = Color(0xFF679585),
+    accentBlue = Color(0xFF1FAE8A),
+    accentCyan = Color(0xFF0E9E8E),
+    liveRed = Color(0xFFE5486A),
+    gold = Color(0xFFB88A1F),
+    onAccent = Color(0xFFFFFFFF),
+    isLight = true,
+    pattern = ThemePattern.MINT,
 )
 
-/** 梦幻紫：星夜紫罗兰。 */
 /** 薰衣草紫：淡紫花田、蝴蝶与星光（v1.5.0 重新设计为浅色可爱主题，与樱花粉同样带满屏图案）。 */
 val VioletPalette = XinghePalette(
     id = "violet",
@@ -152,26 +160,30 @@ val VioletPalette = XinghePalette(
     pattern = ThemePattern.LAVENDER,
 )
 
-/** 蜜桃橙：暖杏蜜桃、日落橘光。 */
+/**
+ * 蜜桃橙（v1.8.0 重新设计为浅色可爱主题）：蜜桃奶油 + 水蜜桃、橙子片与桃花。
+ */
 val PeachPalette = XinghePalette(
     id = "peach",
     displayName = "蜜桃橙",
-    tagline = "暖杏蜜桃 · 日落橘光",
-    ink = Color(0xFF1B1109),
-    inkDeep = Color(0xFF120B05),
-    inkTop = Color(0xFF2E1B0D),
-    surface1 = Color(0xFF27170D),
-    surface2 = Color(0xFF332012),
-    surface3 = Color(0xFF452C19),
-    stroke = Color(0xFF583820),
-    textPrimary = Color(0xFFFFF6EC),
-    textSecondary = Color(0xFFE2C1A6),
-    textTertiary = Color(0xFFAD8B6F),
-    accentBlue = Color(0xFFFF8A4C),
-    accentCyan = Color(0xFFFFC078),
-    liveRed = Color(0xFFFF5D5D),
-    gold = Color(0xFFFFE08A),
-    onAccent = Color(0xFF3D1B06),
+    tagline = "蜜桃奶油 · 桃子与暖阳",
+    ink = Color(0xFFFFF7F1),
+    inkDeep = Color(0xFFFFEBDD),
+    inkTop = Color(0xFFFFDDC9),
+    surface1 = Color(0xFFFFFCF9),
+    surface2 = Color(0xFFFFF1E8),
+    surface3 = Color(0xFFFFE0CC),
+    stroke = Color(0xFFF6BC9E),
+    textPrimary = Color(0xFF5A2D1A),
+    textSecondary = Color(0xFF8A5238),
+    textTertiary = Color(0xFFB07A5E),
+    accentBlue = Color(0xFFF4773A),
+    accentCyan = Color(0xFFE9536F),
+    liveRed = Color(0xFFD9414E),
+    gold = Color(0xFFC2881A),
+    onAccent = Color(0xFFFFFFFF),
+    isLight = true,
+    pattern = ThemePattern.PEACH,
 )
 
 /** 全部可切换主题，顺序即弹窗里的展示顺序。 */
