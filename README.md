@@ -1,12 +1,23 @@
-# 星屿 XingheLive（原名：星河直播）
+# 星屿小电视 XingheLive（原名：星河直播）
 
 一款基于 Kotlin + Jetpack Compose + Media3（ExoPlayer）的安卓综合视频应用（直播 / 本地视频 / NAS 影视），界面与文案均为中文，适配手机竖屏、平板/电视横屏，并支持画中画、国内直播频道、「实时翻译」中文字幕、可切换主题与 DLNA 投屏。v1.3 起新增「本地视频」与「NAS 影视」两大点播栏目：可扫描本机媒体库 / 通过系统文件选择器添加视频（带缩略图封面），也可添加 SMB 或 WebDAV 协议的 NAS 影视库在线浏览、播放；点播支持进度条、倍速、断点续播与可开关的「自动连播下一集」。v1.5.0 新增本地账户登录界面（自定义账户名、密码以 PBKDF2 加盐哈希保存在本机、16 个 Twemoji 可爱内置头像 + 自定义头像）、个人设置、可开关的「进入应用的密码」启动验证，以及重新设计的浅色「薰衣草紫」主题（薰衣草花穗、蝴蝶、星光图案）。v1.4 新增可自定义的「设置」面板与栏目显示开关（直播 / 本地视频 / NAS 影视可各自隐藏或展示），顶栏改为跟随主题、沉浸适配的窄栏。v1.4.1 彻底修复 SMB 中文 / 外接存储共享的子目录路径问题，并在真实飞牛 fnOS NAS 上完成电影目录浏览、起播、进度跳转与重启续播实测。
 
 - 包名：`com.xinghe.livetv`
-- 名称：**星屿**（原名「星河直播」；包名 `com.xinghe.livetv` 与签名保持不变，GitHub 仓库仍为 `XingheLive`）
-- 版本：1.8.0（versionCode 16）
+- 名称：**星屿小电视**（曾用名「星屿」「星河直播」；包名 `com.xinghe.livetv` 与签名保持不变，GitHub 仓库仍为 `XingheLive`）
+- 版本：1.8.1（versionCode 17）
 - minSdk 26 / targetSdk 36（Android 16），已按最新 Android 系统编译
-- 安装包：`XingheLive-v1.8.0.apk`（发布密钥签名，与之前版本同签名可覆盖安装）；已随 GitHub 仓库发布在 `releases/XingheLive-v1.8.0.apk`，可直接下载
+- 安装包：`XingheLive-v1.8.1.apk`（发布密钥签名，与之前版本同签名可覆盖安装）；已随 GitHub 仓库发布在 `releases/XingheLive-v1.8.1.apk`，可直接下载
+
+## v1.8.1 更新内容（改名「星屿小电视」）
+
+1. 应用显示名由「星屿」进一步改为「**星屿小电视**」：`strings.xml app_name`（launcher 标签 `星屿小电视`）、顶栏标题、登录/创建页大标题与「解锁星屿小电视」按钮、设置→关于的名称、DLNA 投屏默认标题全部更新。
+2. **包名 `com.xinghe.livetv`、签名证书（SHA-256 `2f24a0ee…cad3b54d`）与 GitHub 仓库名 `XingheLive` 保持不变**；同签名覆盖安装，平板数据全部保留（104 个直播频道、FFTP、主题偏好、已隐藏的内置频道状态、缩略图缓存等）；应用图标沿用。
+3. 版本 1.8.1（versionCode 17），安装包 `releases/XingheLive-v1.8.1.apk`（13,586,166 字节，SHA-256 `21233ed58e48d5b7ed7435bc59694ddf0f28a95e05271473144cf04683465fe3`），同签名可覆盖安装；单元测试 55 项全部通过。
+
+### v1.8.1 实机验证记录（2026-12-29 21:13–21:17，Xiaomi Pad 6S Pro，Android 16 / SDK 36）
+- 覆盖安装 v1.8.1 成功（`Success`）：`aapt2 dump badging` 显示 `package com.xinghe.livetv versionCode 17 versionName 1.8.1`、`application-label:'星屿小电视'`；v1.8.0 与 v1.8.1 证书 SHA-256 一致（`2f24a0ee1ea564b84935899026a867967368ef9282d0dd7b9b836bc7cad3b54d`）。
+- 启动后 `uiautomator` 顶部文本为「星屿小电视 | LIVE TV · 随时随地看直播 | 添加源 …」，不再出现单独「星屿」标题；截图确认顶栏 5 个字完整显示未被挤压（樱花粉主题，CCTV-3 正在播放）；频道列表仍为导入的 104 个源（CCTV-1 综合、CCTV-2 财经…），主题偏好、FFTP 等数据全部保留。
+- 说明：本次仅更名，未改动主题/功能代码；登录页、设置关于、投屏默认标题的同批改名与顶栏同源（`strings.xml` + 同一次构建），未单独逐屏截图。
 
 ## v1.8.0 更新内容（改名「星屿」+ 星河蓝 / 薄荷糖 / 蜜桃橙三套浅色可爱主题）
 

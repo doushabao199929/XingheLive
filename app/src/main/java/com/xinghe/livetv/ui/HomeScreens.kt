@@ -124,7 +124,7 @@ fun AppTopBar(
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = "星屿",
+                    text = "星屿小电视",
                     color = palette.textPrimary,
                     fontSize = 16.sp,
                     lineHeight = 19.sp,

@@ -534,7 +534,7 @@ fun SettingsSheet(
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("星屿", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text("星屿小电视", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = "版本 v$versionName（$versionCode）· com.xinghe.livetv",
