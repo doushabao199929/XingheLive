@@ -622,7 +622,7 @@ fun PortraitHome(
                                     isFavorite = ch.id in state.favorites,
                                     onClick = { vm.playChannel(ch) },
                                     onToggleFavorite = { vm.toggleFavorite(ch.id) },
-                                    onDelete = if (ch.builtIn) null else ({ onDeleteRequest(ch) }),
+                                    onDelete = { onDeleteRequest(ch) },
                                 )
                             }
                         }
@@ -790,7 +790,7 @@ fun LandscapeHome(
                                         isFavorite = ch.id in state.favorites,
                                         onClick = { vm.playChannel(ch) },
                                         onToggleFavorite = { vm.toggleFavorite(ch.id) },
-                                        onDelete = if (ch.builtIn) null else ({ onDeleteRequest(ch) }),
+                                        onDelete = { onDeleteRequest(ch) },
                                         translucent = true,
                                     )
                                 }

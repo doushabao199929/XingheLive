@@ -20,6 +20,13 @@ class ChannelRepository(context: Context) {
 
     // ───────────── 自定义频道 ─────────────
 
+    /** v1.7.1：用户删除的内置频道 id 集合（内置频道也允许删除，重启后保持删除状态）。 */
+    fun loadHiddenBuiltIns(): Set<String> = prefs.getStringSet(KEY_HIDDEN_BUILTINS, emptySet())?.toSet() ?: emptySet()
+
+    fun saveHiddenBuiltIns(ids: Set<String>) {
+        prefs.edit().putStringSet(KEY_HIDDEN_BUILTINS, HashSet(ids)).apply()
+    }
+
     fun loadCustomChannels(): List<Channel> {
         val raw = prefs.getString(KEY_CUSTOM, null) ?: return emptyList()
         return try {
@@ -165,6 +172,7 @@ class ChannelRepository(context: Context) {
         private const val MAX_REDIRECTS = 5
 
         private const val KEY_CUSTOM = "custom_channels_v1"
+        private const val KEY_HIDDEN_BUILTINS = "hidden_builtin_channels_v1"
         private const val KEY_FAVORITES = "favorites_v1"
         private const val KEY_LAST_CHANNEL = "last_channel_v1"
         private const val KEY_ASPECT_MODE = "aspect_mode_v1"

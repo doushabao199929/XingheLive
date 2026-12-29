@@ -152,6 +152,12 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     private var customChannels: List<Channel> = repo.loadCustomChannels()
 
+    /** v1.7.1：已删除的内置频道 id（持久化；内置频道现在也允许删除，重启后仍不显示）。 */
+    private var hiddenBuiltIns: MutableSet<String> = repo.loadHiddenBuiltIns().toMutableSet()
+
+    /** 当前可见的内置频道（排除用户已删除的）。 */
+    private fun visibleBuiltIns(): List<Channel> = BuiltInChannels.list.filterNot { it.id in hiddenBuiltIns }
+
     /** 无扩展名地址先按 HLS 尝试，解析失败后是否已回退为渐进式流。 */
     private var fallbackToProgressive = false
 
@@ -287,7 +293,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     )
 
     init {
-        val all = BuiltInChannels.list + customChannels
+        val all = visibleBuiltIns() + customChannels
         val hasMediaPermission = localVideoRepository.hasMediaPermission()
         val liveVisible = vodRepository.loadTabVisible(HomeTab.LIVE)
         val localVisible = vodRepository.loadTabVisible(HomeTab.LOCAL)
@@ -1158,9 +1164,14 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     fun removeCustomChannel(id: String) {
         val ch = _state.value.channels.firstOrNull { it.id == id } ?: return
-        if (ch.builtIn) return
-        customChannels = customChannels.filterNot { it.id == id }
-        repo.saveCustomChannels(customChannels)
+        // v1.7.1：内置频道也允许删除 —— 记入隐藏集合（持久化）；自建 / 导入频道从自定义列表移除
+        if (ch.builtIn) {
+            hiddenBuiltIns.add(id)
+            repo.saveHiddenBuiltIns(hiddenBuiltIns)
+        } else {
+            customChannels = customChannels.filterNot { it.id == id }
+            repo.saveCustomChannels(customChannels)
+        }
         val favs = _state.value.favorites - id
         repo.saveFavorites(favs)
         val wasCurrent = _state.value.currentChannelId == id
@@ -1175,7 +1186,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         }
         _state.update { s ->
             s.copy(
-                channels = BuiltInChannels.list + customChannels,
+                channels = visibleBuiltIns() + customChannels,
                 favorites = favs,
                 currentChannelId = if (wasCurrent) null else s.currentChannelId,
                 playing = if (stopLivePlayback) false else s.playing,
@@ -1186,7 +1197,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun publishChannels() {
-        _state.update { it.copy(channels = BuiltInChannels.list + customChannels) }
+        _state.update { it.copy(channels = visibleBuiltIns() + customChannels) }
     }
 
     // ───────────────────────── M3U 导入 ─────────────────────────
